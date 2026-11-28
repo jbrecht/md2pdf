@@ -798,6 +798,25 @@ test('$ math renders beside a line break; prices stay text', async () => {
   assert.equal(formulas('Pay $5, or $\\$5$'), 1);
 });
 
+test('$ math renders beside emphasis, parentheses and ? ! : (#99)', async () => {
+  const { default: katex } = await import('katex');
+  const md = createRenderer({ hljs, math: { katex } });
+  const formulas = (src) => md.render(src).match(/<eq>/g)?.length ?? 0;
+  for (const src of ['**Answer: $x=2$**', 'the root ($x=2$) is', 'Is it $x=2$?', 'So $x=2$: done', 'It is $x=2$!',
+    '*$x=2$*', '_$x=2$_', '__Answer: $x=2$__']) {
+    const html = md.render(src);
+    assert.equal(formulas(src), 1, src);
+    assert.match(html, /<annotation encoding="application\/x-tex">x=2<\/annotation>/, src);
+  }
+  assert.match(md.render('**Answer: $x=2$**'), /<strong>Answer: <eq>/);
+  // Prices stay text beside the same punctuation.
+  for (const src of ['($5 and $10)', '**$5 and $10**', 'Is it $5 or $10?', 'From $5: $10!', '($5)', '$5-$10)']) {
+    assert.equal(formulas(src), 0, src);
+  }
+  // A $ still needs one of them beside it.
+  for (const src of ['a$x$', '$x$b', 'US$5 and US$10', '$HOME/$USER']) assert.equal(formulas(src), 0, src);
+});
+
 test('starred environments render as displayed formulas (#94)', async () => {
   const { default: katex } = await import('katex');
   const md = createRenderer({ hljs, math: { katex } });
@@ -3158,8 +3177,8 @@ test('math parses as markdown-it-texmath did', async () => {
   const old = new MarkdownIt().use(texmath, {
     engine: katex, delimiters: ['brackets', 'dollars', 'beg_end'], outerSpace: true, katexOptions: { throwOnError: false, output: 'html' },
   });
-  const pre = (src, _outerSpace, at) => at === 0 || /\s/.test(src[at - 1]);
-  const post = (src, _outerSpace, at) => at + 1 >= src.length || /[\s.,;]/.test(src[at + 1]);
+  const pre = (src, _outerSpace, at) => at === 0 || /[\s(*_]/.test(src[at - 1]);
+  const post = (src, _outerSpace, at) => at + 1 >= src.length || /[\s.,;:?!)*_]/.test(src[at + 1]);
   for (const rule of texmath.rules.dollars.inline) {
     old.inline.ruler.before('math_inline_double', `${rule.name}_wrapped`, texmath.inline({ ...rule, rex: new RegExp(rule.rex), pre, post }));
   }
