@@ -7,7 +7,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdtempSync, readFileSync, readdirSync, existsSync, copyFileSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { brotliDecompressSync } from 'node:zlib';
+import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
@@ -2723,21 +2723,48 @@ function fontProblems(stylesDir, allowed = RESERVED_NAME_FONTS) {
     const license = join(fontsDir, family, 'OFL.txt');
     const ofl = existsSync(license) ? readFileSync(license, 'utf8') : '';
     if (!/SIL Open Font License/.test(ofl)) problems.push(`fonts/${family}: has no OFL.txt`);
-    const reserved = /Reserved\s+Font\s+Names?/i;
-    // Reserved names follow the copyright lines; the licence's own definitions, after PREAMBLE, name the phrase too.
-    const reserving = reserved.test(ofl.split(/^\s*PREAMBLE\b/m)[0]) ? ['OFL.txt'] : [];
+    // Reserved names follow the copyright lines; the licence's own definitions, after PREAMBLE, name the phrase
+    // too, in OFL.txt and in a font whose licence string holds the full text.
+    const reserves = (text) => /Reserved\s+Font\s+Names?/i.test(text.split(/^\s*PREAMBLE\b/m)[0]);
+    const reserving = reserves(ofl) ? ['OFL.txt'] : [];
     for (const f of files.filter((f) => f !== 'OFL.txt')) {
       const font = f.endsWith('.woff2') && readFileSync(join(fontsDir, family, f));
       if (!font) problems.push(`fonts/${family}/${f}: only .woff2 files and OFL.txt belong here`);
       else if (font.subarray(0, 4).toString('latin1') !== 'wOF2') problems.push(`fonts/${family}/${f}: isn't a woff2 font`);
       // A Fontsource or Google Fonts copy of OFL.txt can leave out a name the font's own copyright reserves.
-      else if (woff2Notices(font).some((notice) => reserved.test(notice))) reserving.push(f);
+      else if (woff2Notices(font).some(reserves)) reserving.push(f);
     }
     if (reserving.length && !allowed.has(family)) {
       problems.push(`fonts/${family}: ${reserving.join(', ')} ${reserving.length > 1 ? 'reserve' : 'reserves'} a font name; bundle upstream's files unchanged and list the family in RESERVED_NAME_FONTS, or pick another font`);
     }
   }
   return problems;
+}
+
+// A woff2 holding only a name table, whose Windows records are `notices` ({ nameId: text }).
+function woff2WithNotices(notices) {
+  const records = Object.entries(notices).map(([id, text]) => [Number(id), Buffer.from(text, 'utf16le').swap16()]);
+  const table = Buffer.alloc(6 + records.length * 12);
+  table.writeUInt16BE(records.length, 2);
+  table.writeUInt16BE(table.length, 4);
+  let at = 0;
+  records.forEach(([id, text], i) => {
+    [3, 1, 0x409, id, text.length, at].forEach((v, o) => table.writeUInt16BE(v, 6 + i * 12 + o * 2));
+    at += text.length;
+  });
+  const name = Buffer.concat([table, ...records.map(([, text]) => text)]);
+  const data = brotliCompressSync(name);
+  const header = Buffer.alloc(48);
+  header.write('wOF2', 0, 'latin1');
+  header.writeUInt16BE(1, 12);
+  header.writeUInt32BE(data.length, 20);
+  return Buffer.concat([header, Buffer.from([5, ...uintBase128(name.length)]), data]);
+}
+
+function uintBase128(v) {
+  const bytes = [v & 0x7f];
+  for (v = Math.floor(v / 128); v; v = Math.floor(v / 128)) bytes.unshift(0x80 | (v & 0x7f));
+  return bytes;
 }
 
 // A folder laid out like styles/ holding `files` ({ path: text }), with the test fonts in fonts/.
@@ -2764,6 +2791,11 @@ test('the styles and test fonts follow the rules for bundled fonts', () => {
   assert.deepEqual(fontProblems(styleTree(reserved), new Map([['reserved', 'test']])), []);
   const notices = woff2Notices(readFileSync(join(FIXTURES, font)));
   assert.ok(notices.some((n) => n.startsWith('Copyright 2014 The Comic Neue Project Authors')), notices.join(' | '));
+  // The full OFL text in a font's licence string defines "Reserved Font Name" without reserving one.
+  const copyright = ofl.match(/^Copyright [^\n]*/m)[0];
+  const licensed = { 'fonts/licensed/OFL.txt': ofl };
+  assert.deepEqual(woff2Notices(woff2WithNotices({ 0: copyright, 13: ofl })), [copyright, ofl]);
+  assert.deepEqual(fontProblems(styleTree({ ...licensed, 'fonts/licensed/a.woff2': woff2WithNotices({ 0: copyright, 13: ofl }) })), []);
   assert.deepEqual(fontProblems(join(ROOT, 'styles'), new Map()), [
     "fonts/im-fell-english: im-fell-english-latin-400-italic.woff2, im-fell-english-latin-400-normal.woff2 reserve a font name; bundle upstream's files unchanged and list the family in RESERVED_NAME_FONTS, or pick another font",
   ]);
@@ -2785,6 +2817,8 @@ test('the styles and test fonts follow the rules for bundled fonts', () => {
     [{ 'fonts/lfs/a.woff2': 'version https://git-lfs.github.com/spec/v1', 'fonts/lfs/OFL.txt': 'SIL Open Font License' }, /fonts\/lfs\/a\.woff2: isn't a woff2 font/],
     [{ 'fonts/nolicense/a.woff2': readFileSync(join(FIXTURES, font)) }, /fonts\/nolicense: has no OFL\.txt/],
     [reserved, /fonts\/reserved: OFL\.txt reserves a font name/],
+    [{ ...licensed, 'fonts/licensed/a.woff2': woff2WithNotices({ 0: `${copyright}, with Reserved Font Name "Comic Neue"`, 13: ofl }) }, /fonts\/licensed: a\.woff2 reserves a font name/],
+    [{ ...licensed, 'fonts/licensed/a.woff2': woff2WithNotices({ 0: copyright, 13: ofl.replace(copyright, '$&, with Reserved Font Name "Comic Neue"') }) }, /fonts\/licensed: a\.woff2 reserves a font name/],
   ]) {
     const problems = fontProblems(styleTree(files));
     assert.equal(problems.length, 1, `${JSON.stringify(Object.keys(files))}: ${problems}`);
