@@ -3187,10 +3187,13 @@ test('math parses as markdown-it-texmath did', async () => {
 
   const pieces = ['$', '$', '$$', '\\(', '\\)', '\\[', '\\]', '\\begin{a}', '\\end{a}', '\\begin{ab}', '\\end{ab}', ' (1)', '(', ')',
     ' ', ' ', '\n', '\n', '\n\n', '> ', '\n> ', 'x', '1', '.', ',', '\\', '\\\\', '\t', String.fromCharCode(0x2028), '{', '}', '- ', '1. ',
-    '[a](b)', '`', '*'];
+    '[a](b)', '`', '*', '_', ':', '?', '!'];
   let seed = 32;
-  const random = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
-  const docs = [readFileSync(join(FIXTURES, 'sample.md'), 'utf8'), '> $$\n> a\n> $$', '$$x$$ (1)\n\n\\[y\\] (2)', 'x$$y$$ and 1$$2$$3'];
+  // In 32-bit arithmetic, since a double product loses its low bits and the draw then repeats, and from the
+  // high bits, which cycle slowest.
+  const random = (n) => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % n;
+  const docs = [readFileSync(join(FIXTURES, 'sample.md'), 'utf8'), '> $$\n> a\n> $$', '$$x$$ (1)\n\n\\[y\\] (2)', 'x$$y$$ and 1$$2$$3',
+    '$$\n1. a$$$$\nb$$', '\\begin{a}x\\end{a} (1)', '\\[x\\]\n (1)'];
   for (let i = 0; i < 20000; i++) docs.push(Array.from({ length: 1 + random(30) }, () => pieces[random(pieces.length)]).join(''));
   // The same tokens, except where texmath let a displayed formula that started in a quote run on past it.
   const formulaInQuote = (doc) => {
@@ -3200,18 +3203,29 @@ test('math parses as markdown-it-texmath did', async () => {
       return depth > 0 && t.type.startsWith('math_block');
     });
   };
-  // Or where texmath dropped the text after a displayed formula's closing delimiter (#52): its last line
-  // doesn't end in one, or in an equation number.
-  const lines = (doc) => doc.split(/\r\n?|\n/);
-  const closers = { '$$': '$$', '\\[': '\\]' };
-  const textDropped = (doc) =>
-    old.parse(doc, {}).some((t) => {
-      if (!t.type.startsWith('math_block') || !t.map) return false;
-      const line = lines(doc)[t.map[1] - 1] ?? '';
-      const closer = closers[t.tag] ?? `\\end{${t.info}}`;
-      const rest = line.slice(line.lastIndexOf(closer) + closer.length).trim();
-      return rest !== '' && !/^\([^()]*\)$/.test(rest);
+  // texmath's displayed formulas, each with the rest of the line after its own closing delimiter. That rest
+  // may start with a $ or $$ (#128), so the closer is found from where the formula starts, not from the
+  // line's end. An environment's content holds its own \begin and \end. A formula in a quote loses its >
+  // markers from its content, but formulaInQuote has set those documents aside, and the pieces hold no \r.
+  const delimiters = { '$$': ['$$', '$$'], '\\[': ['\\[', '\\]'] };
+  const afterFormulas = (doc) =>
+    old.parse(doc, {}).filter((t) => t.type.startsWith('math_block') && t.map).map((t) => {
+      const [opener, closer] = delimiters[t.tag] ?? ['', ''];
+      const formula = opener + t.content + closer;
+      let line = 0;
+      for (let i = 0; i < t.map[0]; i++) line = doc.indexOf('\n', line) + 1;
+      const at = doc.indexOf(formula, line);
+      assert.ok(at >= 0, `formula not found in ${JSON.stringify(doc)}`);
+      const end = doc.indexOf('\n', at + formula.length);
+      return { t, rest: doc.slice(at + formula.length, end < 0 ? undefined : end).trim() };
     });
+  // Or where texmath took an equation number from a line after the formula's (#106).
+  const numberBelow = (doc) =>
+    afterFormulas(doc).some(({ t, rest }) => t.type === 'math_block_eqno' && !rest.startsWith(`(${t.info})`));
+  // Or where texmath dropped the text after a displayed formula, or after its equation number (#52). Only an
+  // eqno formula took the number: a (1) after an environment, or after a \[ formula holding a \[, was dropped.
+  const textDropped = (doc) =>
+    afterFormulas(doc).some(({ t, rest }) => (t.type === 'math_block_eqno' ? rest.slice(`(${t.info})`.length).trim() : rest) !== '');
   // Or where texmath's $ formula held a $ of its own (#94).
   const dollarInside = (doc) => {
     const holds = (tokens) =>
@@ -3219,7 +3233,7 @@ test('math parses as markdown-it-texmath did', async () => {
     return holds(old.parse(doc, {}));
   };
   const differ = docs.filter((doc) => JSON.stringify(shape(old.parse(doc, {}))) !== JSON.stringify(shape(now.parse(doc, {}))));
-  assert.deepEqual(differ.filter((doc) => !formulaInQuote(doc) && !textDropped(doc) && !dollarInside(doc)), []);
+  assert.deepEqual(differ.filter((doc) => !formulaInQuote(doc) && !numberBelow(doc) && !textDropped(doc) && !dollarInside(doc)), []);
   assert.ok(docs.length - differ.length > 19000, `${differ.length} of ${docs.length} differ`);
 });
 
