@@ -7,6 +7,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdtempSync, readFileSync, readdirSync, existsSync, copyFileSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
+import { brotliDecompressSync } from 'node:zlib';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
@@ -2658,9 +2659,43 @@ test("a --css file's @import of a web address takes effect (#107)", async () => 
   }
 });
 
+// Families in styles/fonts/ that reserve a font name but may still be bundled, each with the reason.
+const RESERVED_NAME_FONTS = new Map([
+  ['im-fell-english', "its files' 2007 copyright reserves \"IM FELL English Roman\" and \"Italic\", but Google Fonts' 2010 OFL.txt reserves none, and that's the licence we go by (John, #37)"],
+]);
+
+// The copyright and licence strings (name IDs 0 and 13) inside a woff2 font. In the table directory, tag
+// index 5 is name, 10 and 11 are glyf and loca (transformed unless version 3) and 63 means a 4-byte tag follows.
+function woff2Notices(font) {
+  let p = 48;
+  const uintBase128 = () => {
+    let v = 0;
+    for (let i = 0; i < 5; i++) { const b = font[p++]; v = v * 128 + (b & 0x7f); if (b < 128) return v; }
+  };
+  let offset = 0, name;
+  for (let i = font.readUInt16BE(12); i > 0; i--) {
+    const flags = font[p++], tag = flags & 0x3f, version = flags >> 6;
+    if (tag === 63) p += 4;
+    let length = uintBase128();
+    if (tag === 10 || tag === 11 ? version !== 3 : version !== 0) length = uintBase128();
+    if (tag === 5) name = [offset, length];
+    offset += length;
+  }
+  if (!name) return [];
+  const table = brotliDecompressSync(font.subarray(p, p + font.readUInt32BE(20))).subarray(name[0], name[0] + name[1]);
+  const notices = [];
+  for (let i = 0; i < table.readUInt16BE(2); i++) {
+    const [platform, , , id, length, at] = [0, 2, 4, 6, 8, 10].map((o) => table.readUInt16BE(6 + i * 12 + o));
+    if (id !== 0 && id !== 13) continue;
+    const text = Buffer.from(table.subarray(table.readUInt16BE(4) + at).subarray(0, length));
+    notices.push(platform === 1 ? text.toString('latin1') : text.swap16().toString('utf16le'));
+  }
+  return notices;
+}
+
 // What breaks the rules for bundled fonts (README, "Adding a style") in a folder laid out like styles/:
 // on-screen stylesheets, print/ stylesheets and fonts/<family>/.
-function fontProblems(stylesDir) {
+function fontProblems(stylesDir, allowed = RESERVED_NAME_FONTS) {
   const problems = [];
   const fontsDir = join(stylesDir, 'fonts');
   for (const sub of ['', 'print'].filter((s) => existsSync(join(stylesDir, s)))) {
@@ -2686,10 +2721,20 @@ function fontProblems(stylesDir) {
   for (const { name: family } of families) {
     const files = readdirSync(join(fontsDir, family)).filter((f) => f !== '.DS_Store');
     const license = join(fontsDir, family, 'OFL.txt');
-    if (!existsSync(license) || !/SIL Open Font License/.test(readFileSync(license, 'utf8'))) problems.push(`fonts/${family}: has no OFL.txt`);
+    const ofl = existsSync(license) ? readFileSync(license, 'utf8') : '';
+    if (!/SIL Open Font License/.test(ofl)) problems.push(`fonts/${family}: has no OFL.txt`);
+    const reserved = /Reserved\s+Font\s+Names?/i;
+    // Reserved names follow the copyright lines; the licence's own definitions, after PREAMBLE, name the phrase too.
+    const reserving = reserved.test(ofl.split(/^\s*PREAMBLE\b/m)[0]) ? ['OFL.txt'] : [];
     for (const f of files.filter((f) => f !== 'OFL.txt')) {
-      if (!f.endsWith('.woff2')) problems.push(`fonts/${family}/${f}: only .woff2 files and OFL.txt belong here`);
-      else if (readFileSync(join(fontsDir, family, f)).subarray(0, 4).toString('latin1') !== 'wOF2') problems.push(`fonts/${family}/${f}: isn't a woff2 font`);
+      const font = f.endsWith('.woff2') && readFileSync(join(fontsDir, family, f));
+      if (!font) problems.push(`fonts/${family}/${f}: only .woff2 files and OFL.txt belong here`);
+      else if (font.subarray(0, 4).toString('latin1') !== 'wOF2') problems.push(`fonts/${family}/${f}: isn't a woff2 font`);
+      // A Fontsource or Google Fonts copy of OFL.txt can leave out a name the font's own copyright reserves.
+      else if (woff2Notices(font).some((notice) => reserved.test(notice))) reserving.push(f);
+    }
+    if (reserving.length && !allowed.has(family)) {
+      problems.push(`fonts/${family}: ${reserving.join(', ')} ${reserving.length > 1 ? 'reserve' : 'reserves'} a font name; bundle upstream's files unchanged and list the family in RESERVED_NAME_FONTS, or pick another font`);
     }
   }
   return problems;
@@ -2711,6 +2756,17 @@ test('the styles and test fonts follow the rules for bundled fonts', () => {
   assert.deepEqual(fontProblems(FIXTURES), []);
   const face = (rest) => `@font-face { font-family : "md2pdf Test"; ${rest} }`;
   const font = 'fonts/comic-neue/comic-neue-latin-400-normal.woff2';
+  const ofl = readFileSync(join(FIXTURES, 'fonts/comic-neue/OFL.txt'), 'utf8');
+  const reserved = {
+    'fonts/reserved/a.woff2': readFileSync(join(FIXTURES, font)),
+    'fonts/reserved/OFL.txt': ofl.replace(/^Copyright [^\n]*/, '$&, with Reserved Font\nNames "Comic Neue" and "Comic"'),
+  };
+  assert.deepEqual(fontProblems(styleTree(reserved), new Map([['reserved', 'test']])), []);
+  const notices = woff2Notices(readFileSync(join(FIXTURES, font)));
+  assert.ok(notices.some((n) => n.startsWith('Copyright 2014 The Comic Neue Project Authors')), notices.join(' | '));
+  assert.deepEqual(fontProblems(join(ROOT, 'styles'), new Map()), [
+    "fonts/im-fell-english: im-fell-english-latin-400-italic.woff2, im-fell-english-latin-400-normal.woff2 reserve a font name; bundle upstream's files unchanged and list the family in RESERVED_NAME_FONTS, or pick another font",
+  ]);
   assert.deepEqual(fontProblems(styleTree({
     'x.css': `${face(`src: URL( ${font} ) format("woff2");`)}\n/* src: url(fonts/<family>/x.ttf); local(Comic) */`,
     'print/x.css': `@page { @top-center { font-family: "md2pdf Test"; background: url(../${font}); } }`,
@@ -2728,6 +2784,7 @@ test('the styles and test fonts follow the rules for bundled fonts', () => {
     [{ 'fonts/comic-neue/ComicNeue-Regular.ttf': 'ttf' }, /only \.woff2 files and OFL\.txt belong here/],
     [{ 'fonts/lfs/a.woff2': 'version https://git-lfs.github.com/spec/v1', 'fonts/lfs/OFL.txt': 'SIL Open Font License' }, /fonts\/lfs\/a\.woff2: isn't a woff2 font/],
     [{ 'fonts/nolicense/a.woff2': readFileSync(join(FIXTURES, font)) }, /fonts\/nolicense: has no OFL\.txt/],
+    [reserved, /fonts\/reserved: OFL\.txt reserves a font name/],
   ]) {
     const problems = fontProblems(styleTree(files));
     assert.equal(problems.length, 1, `${JSON.stringify(Object.keys(files))}: ${problems}`);
