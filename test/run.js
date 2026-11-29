@@ -2694,8 +2694,8 @@ function woff2Notices(font) {
 }
 
 // What breaks the rules for bundled fonts (README, "Adding a style") in a folder laid out like styles/:
-// on-screen stylesheets, print/ stylesheets and fonts/<family>/.
-function fontProblems(stylesDir, allowed = RESERVED_NAME_FONTS) {
+// on-screen stylesheets, print/ stylesheets and fonts/<family>/. `allowed` is the folder's RESERVED_NAME_FONTS.
+function fontProblems(stylesDir, allowed = new Map()) {
   const problems = [];
   const fontsDir = join(stylesDir, 'fonts');
   for (const sub of ['', 'print'].filter((s) => existsSync(join(stylesDir, s)))) {
@@ -2718,6 +2718,7 @@ function fontProblems(stylesDir, allowed = RESERVED_NAME_FONTS) {
     }
   }
   const families = existsSync(fontsDir) ? readdirSync(fontsDir, { withFileTypes: true }).filter((d) => d.isDirectory()) : [];
+  const reservingFamilies = new Set();
   for (const { name: family } of families) {
     const files = readdirSync(join(fontsDir, family)).filter((f) => f !== '.DS_Store');
     const license = join(fontsDir, family, 'OFL.txt');
@@ -2737,6 +2738,12 @@ function fontProblems(stylesDir, allowed = RESERVED_NAME_FONTS) {
     if (reserving.length && !allowed.has(family)) {
       problems.push(`fonts/${family}: ${reserving.join(', ')} ${reserving.length > 1 ? 'reserve' : 'reserves'} a font name; bundle upstream's files unchanged and list the family in RESERVED_NAME_FONTS, or pick another font`);
     }
+    if (reserving.length) reservingFamilies.add(family);
+  }
+  // A stale entry would exempt whatever font later lands under its folder name.
+  for (const family of allowed.keys()) {
+    if (!families.some((d) => d.name === family)) problems.push(`RESERVED_NAME_FONTS: fonts/${family} doesn't exist; remove its entry`);
+    else if (!reservingFamilies.has(family)) problems.push(`RESERVED_NAME_FONTS: fonts/${family} reserves no font name, in OFL.txt or its woff2 files; remove its entry`);
   }
   return problems;
 }
@@ -2779,7 +2786,7 @@ function styleTree(files) {
 }
 
 test('the styles and test fonts follow the rules for bundled fonts', () => {
-  assert.deepEqual(fontProblems(join(ROOT, 'styles')), []);
+  assert.deepEqual(fontProblems(join(ROOT, 'styles'), RESERVED_NAME_FONTS), []);
   assert.deepEqual(fontProblems(FIXTURES), []);
   const face = (rest) => `@font-face { font-family : "md2pdf Test"; ${rest} }`;
   const font = 'fonts/comic-neue/comic-neue-latin-400-normal.woff2';
@@ -2799,6 +2806,11 @@ test('the styles and test fonts follow the rules for bundled fonts', () => {
   assert.deepEqual(fontProblems(join(ROOT, 'styles'), new Map()), [
     "fonts/im-fell-english: im-fell-english-latin-400-italic.woff2, im-fell-english-latin-400-normal.woff2 reserve a font name; bundle upstream's files unchanged and list the family in RESERVED_NAME_FONTS, or pick another font",
   ]);
+  assert.deepEqual(fontProblems(FIXTURES, new Map([['gone', 'test'], ['comic-neue', 'test']])), [
+    "RESERVED_NAME_FONTS: fonts/gone doesn't exist; remove its entry",
+    'RESERVED_NAME_FONTS: fonts/comic-neue reserves no font name, in OFL.txt or its woff2 files; remove its entry',
+  ]);
+  assert.deepEqual(fontProblems(styleTree({ ...licensed, 'fonts/licensed/a.woff2': woff2WithNotices({ 0: `${copyright}, with Reserved Font Name "Comic Neue"`, 13: ofl }) }), new Map([['licensed', 'test']])), []);
   assert.deepEqual(fontProblems(styleTree({
     'x.css': `${face(`src: URL( ${font} ) format("woff2");`)}\n/* src: url(fonts/<family>/x.ttf); local(Comic) */`,
     'print/x.css': `@page { @top-center { font-family: "md2pdf Test"; background: url(../${font}); } }`,
