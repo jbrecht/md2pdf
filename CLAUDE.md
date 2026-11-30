@@ -5,7 +5,7 @@ The Markdown renderer, styles and macOS CLI behind md2pdf.me, published to npm a
 ## Roadmap
 
 md2pdf has no Project of its own. Its issues live on the "md2pdf.me Roadmap" Project (https://github.com/users/jbrecht/projects/5) beside the site's, and that Project is linked to this repo, so `kit:roadmap` finds it. md2pdf.me's CLAUDE.md describes how the board is run; the same rules apply here:
-- **Labels:** `bug` or `enhancement`. Never priority.
+- **Labels:** `bug` or `enhancement`, and a bug's severity (`severity: breaks`/`wrong`/`minor`): how bad, never when. Never priority.
 - **Milestones** are this repo's own goals, in order: Safe to embed, Fonts that look right everywhere, Source syntax. No milestone means backlog.
 - **Owner:** John, who sets Priority and milestones and approves new issues.
 - **Why** a decision was made goes in the issue, as a "Decision (John, date)" line or a comment.
