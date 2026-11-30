@@ -1409,9 +1409,92 @@ test('a Chrome that fails to start leaves nothing in the temp folder', () => {
       env: { ...process.env, TMPDIR: tmp, CHROME_PATH: '/nonexistent/chrome' },
     });
     assert.equal(r.status, 1);
-    assert.match(r.stderr, /ENOENT/);
+    assert.equal(
+      r.stderr,
+      `md2pdf: ${join(FIXTURES, 'sample.md')}: Chrome couldn't start: there's no file at CHROME_PATH (ENOENT). ` +
+        'Check that it names a Chrome-based browser.\n' +
+        '  Chrome: /nonexistent/chrome\n',
+    );
     assert.deepEqual(readdirSync(tmp), []);
   } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('a Chrome that fails says so plainly, names the Chrome it ran and keeps its output below', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  const bin = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  const convert = (chrome) =>
+    spawnSync(process.execPath, [CLI, '-o', join(tmp, 'out.pdf'), join(FIXTURES, 'sample.md')], {
+      encoding: 'utf8',
+      env: { ...process.env, TMPDIR: tmp, CHROME_PATH: chrome },
+    });
+  try {
+    // Quits early, as a Chrome that is updating itself can.
+    const quits = join(bin, 'quits');
+    writeFileSync(quits, `#!/bin/sh\necho 'first line from Chrome' >&2\necho 'second line' >&2\nexit 3\n`, { mode: 0o755 });
+    let r = convert(quits);
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(
+      r.stderr,
+      `md2pdf: ${join(FIXTURES, 'sample.md')}: Chrome quit before printing (exit 3). It may be updating; try again in a moment.\n` +
+        '  If it keeps failing, set CHROME_PATH to a different Chrome-based browser.\n' +
+        `  Chrome: ${quits}\n` +
+        "  Chrome's output:\n    first line from Chrome\n    second line\n",
+    );
+    assert.equal(existsSync(join(tmp, 'out.pdf')), false);
+
+    // Stopped by a signal.
+    const killed = join(bin, 'killed');
+    writeFileSync(killed, '#!/bin/sh\nkill -KILL $$\n', { mode: 0o755 });
+    r = convert(killed);
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /: Chrome quit before printing \(stopped by SIGKILL\)\. It may be updating; try again in a moment\.\n/);
+
+    // Exits cleanly without printing, and says nothing.
+    const silent = join(bin, 'silent');
+    writeFileSync(silent, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    r = convert(silent);
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /: Chrome quit without printing\. It may be updating; try again in a moment\.\n {2}If it keeps failing, set CHROME_PATH/);
+    assert.doesNotMatch(r.stderr, /Chrome's output/);
+
+    // Can't be spawned: it's there, but not executable.
+    const stuck = join(bin, 'stuck');
+    writeFileSync(stuck, '#!/bin/sh\nexit 0\n', { mode: 0o644 });
+    r = convert(stuck);
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(
+      r.stderr,
+      `md2pdf: ${join(FIXTURES, 'sample.md')}: Chrome couldn't start: the file at CHROME_PATH can't be run (EACCES). ` +
+        `Check that it names a Chrome-based browser.\n  Chrome: ${stuck}\n`,
+    );
+
+    // Names a folder, as when CHROME_PATH is the app rather than the program inside it.
+    const app = join(bin, 'Google Chrome.app');
+    mkdirSync(app);
+    r = convert(app);
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /: Chrome couldn't start: CHROME_PATH names a folder \(EACCES\)\. For an app, give the program inside it, such as \/Applications\/Google Chrome\.app\/Contents\/MacOS\/Google Chrome\.\n {2}Chrome: /);
+
+    // Under a file, which spawn() throws for rather than reporting as an 'error' event.
+    r = convert(join(stuck, 'chrome'));
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /: Chrome couldn't start: there's no file at CHROME_PATH \(ENOTDIR\)\. Check that it names a Chrome-based browser\.\n {2}Chrome: /);
+
+    // In a folder md2pdf can't read, so it can't tell whether CHROME_PATH is a folder.
+    const locked = join(bin, 'locked');
+    mkdirSync(locked, { mode: 0o000 });
+    try {
+      r = convert(join(locked, 'chrome'));
+    } finally {
+      chmodSync(locked, 0o755);
+    }
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /: Chrome couldn't start: the file at CHROME_PATH can't be run \(EACCES\)\. Check that it names/);
+    assert.deepEqual(readdirSync(tmp), []);
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
     rmSync(tmp, { recursive: true, force: true });
   }
 });
@@ -3689,6 +3772,21 @@ test('the Quick Action shows the error of a failed conversion, not the warnings 
   assert.match(r.notified, /^md2pdf: 1 failed$/m);
   assert.match(r.notified, /^\[gone\]\*\.md: No such file: \/docs\/\[gone\]\*\.md$/m);
   assert.doesNotMatch(r.notified, /a warning/);
+});
+
+test("the Quick Action shows only an error's first line, not the details below it (#121)", { skip: !existsSync('/bin/zsh') && 'needs zsh' }, () => {
+  const r = quickAction({
+    stderr: [
+      'md2pdf: $1: Chrome quit before printing (exit 1). It may be updating; try again in a moment.',
+      '  If it keeps failing, set CHROME_PATH to a different Chrome-based browser.',
+      '  Chrome: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      "  Chrome's output:",
+      '    [1129/120000.1:ERROR:something] boom',
+    ],
+    ok: false,
+  }, ['/docs/note.md']);
+  assert.match(r.notified, /^md2pdf: 1 failed\nnote\.md: Chrome quit before printing \(exit 1\)\. It may be updating; try again in a moment\.\n$/m);
+  assert.doesNotMatch(r.notified, /CHROME_PATH|Chrome:|boom/);
 });
 
 // install.sh's lines that point the workflow at convert.sh, run on a copy of the workflow as if md2pdf

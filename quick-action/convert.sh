@@ -21,10 +21,11 @@ for f in "$@"; do
   if pdf=$("$MD2PDF" "$f" 2>"$log"); then
     ok+=("$pdf")
   else
-    # The error is the last thing printed, after any warnings, as "md2pdf: <file>: <error>".
+    # The error is the last thing printed, after any warnings, as "md2pdf: <file>: <error>". Its first line
+    # says what to do; the lines below it are details for Terminal.
     err=$(<"$log")
     prefix="md2pdf: $f: "
-    errors+=("${f:t}: ${${err##*$prefix}#md2pdf: }")
+    errors+=("${f:t}: ${${${err##*$prefix}#md2pdf: }%%$'\n'*}")
   fi
 done
 rm -f "$log"

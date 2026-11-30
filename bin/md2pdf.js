@@ -223,6 +223,45 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   });
 }
 
+// What went wrong and what to do on the first line, the only one the Quick Action's notification shows,
+// so it never suggests setting CHROME_PATH, which a Quick Action can't see. The Chrome that ran and its
+// own output go below.
+function chromeFailed(chrome, first, { output = '', suggestChromePath = true } = {}) {
+  const lines = [first];
+  if (suggestChromePath) lines.push('  If it keeps failing, set CHROME_PATH to a different Chrome-based browser.');
+  lines.push(`  Chrome: ${chrome}`);
+  if (output.trim()) lines.push("  Chrome's output:", ...output.trim().split('\n').map((l) => `    ${l}`));
+  return new Error(lines.join('\n'));
+}
+
+const TRY_AGAIN = 'It may be updating; try again in a moment.';
+
+function cantStart(chrome, err) {
+  if (!process.env.CHROME_PATH) return chromeFailed(chrome, `Chrome couldn't start (${err.code ?? err.message}). ${TRY_AGAIN}`);
+  let folder = false;
+  try {
+    folder = statSync(chrome).isDirectory();
+  } catch {
+    // Missing, or in a folder md2pdf can't read: not a folder it can name.
+  }
+  if (folder) {
+    return chromeFailed(
+      chrome,
+      `Chrome couldn't start: CHROME_PATH names a folder (${err.code ?? err.message}). ` +
+        'For an app, give the program inside it, such as /Applications/Google Chrome.app/Contents/MacOS/Google Chrome.',
+      { suggestChromePath: false },
+    );
+  }
+  const why = {
+    ENOENT: "there's no file at CHROME_PATH",
+    ENOTDIR: "there's no file at CHROME_PATH",
+    EACCES: "the file at CHROME_PATH can't be run",
+  }[err.code] ?? "the file at CHROME_PATH didn't run";
+  return chromeFailed(chrome, `Chrome couldn't start: ${why} (${err.code ?? err.message}). Check that it names a Chrome-based browser.`, {
+    suggestChromePath: false,
+  });
+}
+
 function runChrome(chrome, htmlPath, pdfPath) {
   // A throwaway profile keeps headless Chrome separate from any Chrome you have open.
   const profile = makeTempDir('md2pdf-chrome-');
@@ -239,20 +278,32 @@ function runChrome(chrome, htmlPath, pdfPath) {
     pathToFileURL(htmlPath).href,
   ];
   return new Promise((resolvePromise, reject) => {
-    const proc = (chromeProc = spawn(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'] }));
+    let proc;
+    try {
+      proc = chromeProc = spawn(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    } catch (err) {
+      // Most failures to start arrive as 'error' below; some (ENOTDIR, say) are thrown here.
+      removeTempDir(profile);
+      reject(cantStart(chrome, err));
+      return;
+    }
     let stderr = '';
     proc.stderr.on('data', (d) => (stderr += d));
     // A Chrome that fails to start emits 'error' first, and main() may exit before its 'close' arrives.
     proc.on('error', (err) => {
       if (chromeProc === proc) chromeProc = null;
       removeTempDir(profile);
-      reject(err);
+      reject(cantStart(chrome, err));
     });
-    proc.on('close', (code) => {
+    proc.on('close', (code, signal) => {
       if (chromeProc === proc) chromeProc = null;
       removeTempDir(profile);
       if (code === 0 && existsSync(pdfPath)) resolvePromise();
-      else reject(new Error(`Chrome failed (exit ${code}):\n${stderr.trim()}`));
+      else if (code === 0) reject(chromeFailed(chrome, `Chrome quit without printing. ${TRY_AGAIN}`, { output: stderr }));
+      else {
+        const how = signal ? `stopped by ${signal}` : `exit ${code}`;
+        reject(chromeFailed(chrome, `Chrome quit before printing (${how}). ${TRY_AGAIN}`, { output: stderr }));
+      }
     });
   });
 }
@@ -369,7 +420,13 @@ async function main() {
     process.exit(2);
   }
 
-  const chrome = findChrome();
+  let chrome;
+  try {
+    chrome = findChrome();
+  } catch (err) {
+    console.error(`md2pdf: ${err.message}`);
+    process.exit(1);
+  }
   if (!katex) console.error(`md2pdf: KaTeX isn't installed, so formulas print as their source; run ${join(ROOT, 'install.sh')} again`);
   let failed = 0;
   const written = new Map();
