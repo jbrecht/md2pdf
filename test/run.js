@@ -2879,6 +2879,7 @@ test("a --css file's @import of a web address takes effect (#107)", async () => 
 // Families in styles/fonts/ that reserve a font name but may still be bundled, each with the reason.
 const RESERVED_NAME_FONTS = new Map([
   ['im-fell-english', "its files' 2007 copyright reserves \"IM FELL English Roman\" and \"Italic\", but Google Fonts' 2010 OFL.txt reserves none, and that's the licence we go by (John, #37)"],
+  ['andika', "SIL reserves \"Andika\" and \"SIL\"; these are SIL's own Andika 7.000 web fonts, unchanged, so they keep the name (John, #143)"],
 ]);
 
 // The copyright and licence strings (name IDs 0 and 13) inside a woff2 font. In the table directory, tag
@@ -3021,6 +3022,7 @@ test('the styles and test fonts follow the rules for bundled fonts', () => {
   assert.deepEqual(woff2Notices(woff2WithNotices({ 0: copyright, 13: ofl })), [copyright, ofl]);
   assert.deepEqual(fontProblems(styleTree({ ...licensed, 'fonts/licensed/a.woff2': woff2WithNotices({ 0: copyright, 13: ofl }) })), []);
   assert.deepEqual(fontProblems(join(ROOT, 'styles'), new Map()), [
+    "fonts/andika: OFL.txt, Andika-Bold.woff2, Andika-BoldItalic.woff2, Andika-Italic.woff2, Andika-Regular.woff2 reserve a font name; bundle upstream's files unchanged and list the family in RESERVED_NAME_FONTS, or pick another font",
     "fonts/im-fell-english: im-fell-english-latin-400-italic.woff2, im-fell-english-latin-400-normal.woff2 reserve a font name; bundle upstream's files unchanged and list the family in RESERVED_NAME_FONTS, or pick another font",
   ]);
   assert.deepEqual(fontProblems(FIXTURES, new Map([['gone', 'test'], ['comic-neue', 'test']])), [
