@@ -1,4 +1,5 @@
-/* Classic: book-like serif typography using fonts that ship with macOS. */
+/* Classic: book-like serif typography in Iowan Old Style, which ships with macOS, or the bundled Literata
+   on computers without it. */
 
 /* Variables a page can override, on .markdown-body itself: for all its documents, or for one with
    <article class="markdown-body" style="--md2pdf-font-size: 12pt">. A value set on :root or another
@@ -22,9 +23,79 @@
   --md2pdf-surface: #f7f4ee;
   /* Fonts: --md2pdf-font body text, --md2pdf-heading-font headings (the body font unless set),
      --md2pdf-code-font code. */
-  --md2pdf-font: "Iowan Old Style", Charter, Palatino, Georgia, serif;
+  --md2pdf-font: "Iowan Old Style", "md2pdf Literata", Charter, Palatino, Georgia, serif;
   --md2pdf-heading-font: var(--md2pdf-font);
   --md2pdf-code-font: "SF Mono", Menlo, monospace;
+}
+
+/* Literata (The Literata Project Authors), under the SIL Open Font License; the licence is in
+   fonts/literata/OFL.txt. It stands in for Iowan Old Style on computers without it, at 95%, where it
+   matches Iowan's width and x-height. Its latin and latin-ext subsets cover most languages written in
+   Latin letters; it has no small capitals or old-style figures, so browsers draw the small caps from
+   scaled capitals. */
+@font-face {
+  font-family: "md2pdf Literata";
+  font-weight: 400;
+  font-style: normal;
+  size-adjust: 95%;
+  src: url("fonts/literata/literata-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "md2pdf Literata";
+  font-weight: 400;
+  font-style: normal;
+  size-adjust: 95%;
+  src: url("fonts/literata/literata-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "md2pdf Literata";
+  font-weight: 400;
+  font-style: italic;
+  size-adjust: 95%;
+  src: url("fonts/literata/literata-latin-ext-400-italic.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "md2pdf Literata";
+  font-weight: 400;
+  font-style: italic;
+  size-adjust: 95%;
+  src: url("fonts/literata/literata-latin-400-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "md2pdf Literata";
+  font-weight: 700;
+  font-style: normal;
+  size-adjust: 95%;
+  src: url("fonts/literata/literata-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "md2pdf Literata";
+  font-weight: 700;
+  font-style: normal;
+  size-adjust: 95%;
+  src: url("fonts/literata/literata-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "md2pdf Literata";
+  font-weight: 700;
+  font-style: italic;
+  size-adjust: 95%;
+  src: url("fonts/literata/literata-latin-ext-700-italic.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "md2pdf Literata";
+  font-weight: 700;
+  font-style: italic;
+  size-adjust: 95%;
+  src: url("fonts/literata/literata-latin-700-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 .markdown-body {

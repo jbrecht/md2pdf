@@ -2315,6 +2315,63 @@ test('gothic style prints with its bundled fonts', () => {
   }
 });
 
+// Classic and Modern ask for Mac fonts first. A face of the same name covering only a private-use character
+// shadows the Mac's own, as if the computer lacked it.
+for (const [style, macFont, prefix] of [
+  ['classic', 'Iowan Old Style', 'Literata'],
+  ['modern', 'Avenir Next', 'NunitoSans12ptExtraLight12pt'],
+]) {
+  const faces = ['Regular', 'Bold', 'Italic', 'BoldItalic'].map((face) => `${prefix}-${face}`);
+  const hideMacFont = (extra = '') => stylesheetWithFonts(`${[400, 700].flatMap((weight) => ['normal', 'italic'].map((fontStyle) =>
+    `@font-face { font-family: "${macFont}"; font-weight: ${weight}; font-style: ${fontStyle}; unicode-range: U+E000;
+  src: url("fonts/comic-neue/comic-neue-latin-400-normal.woff2") format("woff2"); }`)).join('\n')}\n${extra}`);
+
+  test(`${style} style falls back to its bundled font without ${macFont} (#38)`, () => {
+    const dir = workspace();
+    // Modern's h2 is 600, which its bold serves; the Polish needs the latin-ext files.
+    writeFileSync(join(dir, 'one.md'), '# Title\n\n## Section\n\nPlain, **bold**, *italic* and ***both***: zażółć gęślą jaźń.\n');
+    const r = run('-s', style, '--css', hideMacFont(), join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    assert.deepEqual(pdfFonts(join(dir, 'one.pdf')).sort(), [...faces].sort());
+  });
+
+  test(`${style} style's bundled font sets about as wide as ${macFont} (#38)`, () => {
+    const dir = workspace();
+    writeFileSync(join(dir, 'one.md'), 'Text.\n');
+    const width = (css) => {
+      const r = run('-s', style, '--html', ...(css ? ['--css', css] : []), join(dir, 'one.md'));
+      assert.equal(r.status, 0, r.stderr);
+      const html = join(dir, 'one.html');
+      writeFileSync(html, readFileSync(html, 'utf8').replace('</body>', `<script>
+        window.probeOut = () => {
+          const span = document.createElement('span');
+          span.textContent = 'Sphinx of black quartz, judge my vow; the five boxing wizards jump quickly.';
+          // A wrapped line would measure the column, whatever the font.
+          span.style.whiteSpace = 'nowrap';
+          document.querySelector('.markdown-body p').append(span);
+          return span.getBoundingClientRect().width;
+        };
+      </script></body>`));
+      return probeInChrome(html, dir, { afterLoad: true });
+    };
+    const ratio = width(hideMacFont()) / width();
+    assert.ok(Math.abs(ratio - 1) < 0.03, `${prefix} sets ${ratio.toFixed(3)} times as wide as ${macFont}`);
+  });
+
+  test(`${style} style's page numbers fall back to its bundled font without ${macFont} (#38)`, () => {
+    const dir = workspace();
+    // The text in another font, so the bundled one can only come from the page numbers on page 2 on.
+    writeFileSync(join(dir, 'two.md'), 'Text.\n\n'.repeat(80));
+    const r = run('-s', style, '--css', hideMacFont('.markdown-body { --md2pdf-font: "Times New Roman"; }'), join(dir, 'two.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    assert.ok(pageCount(join(dir, 'two.pdf')) >= 2);
+    const fonts = pdfFonts(join(dir, 'two.pdf'));
+    assert.ok(fonts.includes(faces[0]), `${faces[0]} not in ${fonts}`);
+  });
+}
+
 test('gothic style sets a drop cap only under a leading title, and a short paragraph holds it', () => {
   const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
   try {

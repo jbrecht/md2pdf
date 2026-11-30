@@ -59,9 +59,9 @@ From Finder, a single file opens in Preview when done; multiple files show a not
 | Style     | Look |
 | --------- | ---- |
 | `github`  | GitHub's Markdown rendering: sans-serif, boxed tables, GitHub syntax colors |
-| `classic` | Book-like: Iowan Old Style serif, justified text, small-caps headings, ruled tables, page numbers |
+| `classic` | Book-like: Iowan Old Style serif (bundled Literata on computers without it), justified text, small-caps headings, ruled tables, page numbers |
 | `academic` | Journal article: Palatino, numbered sections (1, 1.1, 1.1.1), booktabs tables, journal-style footnotes |
-| `modern`  | Clean sans-serif (Avenir Next / Segoe UI), generous whitespace, one blue accent |
+| `modern`  | Clean sans-serif: Avenir Next (bundled Nunito Sans on computers without it), generous whitespace, one blue accent |
 | `report`  | Business or technical report: title block from the first heading, running header with the title, "Page N of M" footers, gridded tables |
 | `resume`  | Compact and one-page friendly: the first heading is your name, the paragraph after it your contact line, `##` headings are ruled section dividers |
 | `worksheet` | For worksheets, stories and class handouts: Andika body text and rounded Fredoka headings (both bundled), larger type, bright headings that change color each section, outlined rounded boxes and big tick boxes for task lists |

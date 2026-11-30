@@ -12,7 +12,7 @@
   }
   @bottom-right {
     content: counter(page);
-    font-family: "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: "Avenir Next", "md2pdf Nunito Sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     font-size: 8.5pt;
     color: #5c6577;
   }
