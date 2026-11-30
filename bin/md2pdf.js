@@ -61,13 +61,8 @@ const CONFIG_PATH =
   process.env.MD2PDF_CONFIG ??
   join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'md2pdf', 'config.json');
 
-const CHROME_CANDIDATES = [
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-  '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
-  '/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary',
-];
+// In the order md2pdf prefers them. Each app's program has the app's name.
+const CHROME_APPS = ['Google Chrome', 'Chromium', 'Microsoft Edge', 'Brave Browser', 'Google Chrome Canary'];
 
 const usage = (defaultStyle) => `Usage: md2pdf [options] <file.md>...
        md2pdf --set-style <name>
@@ -114,16 +109,18 @@ function unknownStyle(name) {
 
 function findChrome() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
-  const found = CHROME_CANDIDATES.find((p) => existsSync(p));
+  // A browser in /Applications wins over the same browser in ~/Applications, but not over a browser md2pdf prefers.
+  const folders = ['/Applications', join(homedir(), 'Applications')];
+  const programs = CHROME_APPS.flatMap((app) => folders.map((folder) => join(folder, `${app}.app/Contents/MacOS/${app}`)));
+  const found = programs.find((p) => existsSync(p));
   if (found) return found;
   // The Quick Action's notification shows only the first line, and a Quick Action can't see CHROME_PATH.
-  const apps = CHROME_CANDIDATES.map((p) => basename(p.slice(0, p.indexOf('.app/'))));
   throw new Error(
     [
       "Couldn't find Chrome in Applications. Install Google Chrome there.",
-      `  md2pdf looks in /Applications for ${apps.slice(0, -1).join(', ')} or ${apps.at(-1)}.`,
-      '  To use a browser installed elsewhere, set CHROME_PATH to the program inside its app, such as',
-      `    ${join(homedir(), 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome')}`,
+      `  md2pdf looks in /Applications and ~/Applications for ${CHROME_APPS.slice(0, -1).join(', ')} or ${CHROME_APPS.at(-1)}.`,
+      '  To use a browser installed elsewhere, set CHROME_PATH to the program inside its app:',
+      '    CHROME_PATH="/path/to/Google Chrome.app/Contents/MacOS/Google Chrome" md2pdf notes.md',
     ].join('\n'),
   );
 }
