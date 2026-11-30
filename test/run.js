@@ -453,6 +453,8 @@ const fitTablesProbe = (column) => `<script>
     };
     // Runs f with the table as it was before it was fitted; with \`half\`, its fitted formulas at half size.
     const unfitted = (table, f, half = false) => {
+      const wbrs = [...table.querySelectorAll(\`wbr\${FIT}\`)].map((wbr) => [wbr, wbr.previousSibling]);
+      for (const [wbr] of wbrs) wbr.remove();
       const saved = [...table.querySelectorAll(FIT)].map((el) => [el, el.getAttribute('style')]);
       for (const [el] of saved) {
         el.style.removeProperty('overflow-wrap');
@@ -465,7 +467,24 @@ const fitTablesProbe = (column) => `<script>
       }
       const result = f();
       for (const [el, style] of saved) el.setAttribute('style', style);
+      for (const [wbr, place] of wbrs) place.after(wbr);
       return result;
+    };
+    // Where the text of code or a link moves to a new line: each pair of characters either side.
+    const lineBreaks = (el) => {
+      const chars = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        for (let i = 0; i < node.data.length; i++) {
+          const range = document.createRange();
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          const rect = range.getClientRects()[0];
+          if (rect) chars.push([node.data[i], rect.top]);
+        }
+      }
+      return chars.slice(1).flatMap(([ch, top], i) => (top > chars[i][1] + 1 ? [[chars[i][0], ch]] : []));
     };
     const after = (marker, el) => marker.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING;
     html.style.width = '${column}px';
@@ -498,7 +517,60 @@ const fitTablesProbe = (column) => `<script>
       if (group === 'series') out.series.push(fitted);
       // Short values and dates stay whole beside long ones.
       if (table.rows[0].cells[0].textContent.trim() === 'Id') {
-        for (const row of table.rows) for (const cell of [...row.cells].slice(0, 3)) if (cell.matches(FIT)) out.problems.push(\`\${name}: "\${cell.textContent}" may break\`);
+        for (const row of table.rows) for (const cell of [...row.cells].slice(0, 3)) if (cell.matches(FIT) || cell.querySelector(FIT)) out.problems.push(\`\${name}: "\${cell.textContent}" may break\`);
+      }
+      // Code and links break only at a slash, a dot, an underscore, a hyphen or a space, unless a cell
+      // breaks anywhere; and, in a cell that doesn't, code or a link no wider than its column's longest
+      // unbroken piece is whole.
+      const anywhere = table.querySelector(\`:is(td, th)\${FIT}\`) !== null;
+      for (const el of table.querySelectorAll('code, a')) {
+        const cell = el.closest('td, th');
+        if (!cell || el.closest('table') !== table || el.parentElement.closest('code, a')) continue;
+        const breaks = lineBreaks(el);
+        // A style that hyphenates may break a word with a hyphen of its own.
+        if (!anywhere && getComputedStyle(el).hyphens !== 'auto') {
+          for (const [before, after] of breaks) {
+            if (!/[\\s/-]/.test(before) && !/[\\s._]/.test(after)) out.problems.push(\`\${name}: "\${el.textContent}" breaks between "\${before}" and "\${after}"\`);
+          }
+        }
+        if (breaks.length && el.querySelector(\`wbr\${FIT}\`) && !cell.matches(FIT) && cell.colSpan === 1) {
+          // Its column's width with every cell at its narrowest, with its break points and without them.
+          const narrowest = () => {
+            const tableStyle = table.getAttribute('style');
+            table.style.width = 'min-content';
+            const s = getComputedStyle(cell);
+            const width = cell.getBoundingClientRect().width - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((sum, p) => sum + parseFloat(s[p]), 0);
+            table.setAttribute('style', tableStyle ?? '');
+            if (tableStyle === null) table.removeAttribute('style');
+            return width;
+          };
+          const softened = narrowest();
+          const wbrs = [...el.querySelectorAll(\`wbr\${FIT}\`)].map((wbr) => [wbr, wbr.previousSibling]);
+          for (const [wbr] of wbrs) wbr.remove();
+          const whole = narrowest();
+          for (const [wbr, place] of wbrs) place.after(wbr);
+          if (whole <= softened + 0.5) out.problems.push(\`\${name}: "\${el.textContent}" breaks, though it fits its column whole\`);
+        }
+      }
+      // A break point sits after a slash or before a dot or an underscore, never within a run of them, in
+      // the characters the text of its code or link starts or ends with, or at a dot between digits.
+      for (const wbr of table.querySelectorAll(\`wbr\${FIT}\`)) {
+        const el = wbr.closest('code, a');
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        range.setEndBefore(wbr);
+        const head = range.toString();
+        range.selectNodeContents(el);
+        range.setStartAfter(wbr);
+        const tail = range.toString();
+        const [before, after] = [head.at(-1), tail[0]];
+        const slash = before === '/' && after !== '/';
+        const dot = /[._]/.test(after) && !/[._/]/.test(before) && !(after === '.' && /\\d/.test(before) && /^[._]+\\d/.test(tail));
+        if (!(slash || dot) || /^[@.~/_]*$/.test(head) || /^[._]*$/.test(tail)) out.problems.push(\`\${name}: "\${el.textContent}" may break between "\${head}" and "\${tail}"\`);
+      }
+      if (table.rows[0].cells[0].textContent.trim() === 'Export') {
+        out.export = fitted ? (anywhere ? 'anywhere' : 'natural') : 'fits';
+        out.exportBreaks = lineBreaks(table.rows[1].cells[0].querySelector('code')).map((pair) => pair.join(''));
       }
       // Its formulas are as large as fits: no smaller than full size if the table fits at that size.
       const reach = () => {
@@ -560,6 +632,11 @@ test('a table too wide for the printed page breaks its long words and fits, in e
       // Fitted at the printed page's width, which differs between the two.
       assert.notDeepEqual(letter.series, a4.series, `${style}: the same tables fit at Letter and A4`);
       assert.ok(letter.shrunk > 0 && a4.shrunk > 0, `${style}: a formula in a cell shrinks`);
+      // A copy of README's Export table breaks its package paths at their slashes, not mid-word (#126).
+      if (style === 'worksheet') {
+        assert.equal(letter.export, 'natural', `${style}: the Export table at Letter`);
+        assert.deepEqual(letter.exportBreaks, ['/m'], `${style}: @threepenny/md2pdf/render at Letter`);
+      }
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
