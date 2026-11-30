@@ -56,3 +56,25 @@ Tables too wide for the page even with their cells wrapped. Each prints every co
 | Formula | Identifier | Configuration | Authentication | Synchronization |
 |---|---|---|---|---|
 | $$x$$ | Supercalifragilisticexpialidocious | Antidisestablishmentarianism | Pneumonoultramicroscopicsilicovolcanoconiosis | Floccinaucinihilipilification |
+
+| Formula | Package |
+|---|---|
+| $$\sum_{i=1}^{n} x_i^2 + y_i^2 + z_i^2 = r^2$$ | `@threepenny/md2pdf/styles/print/cyberpunk/with/a/longer/path/to/the/file.css` |
+
+## Code that breaks at slashes and dots
+
+| Export | What it is |
+|---|---|
+| `@threepenny/md2pdf/render` | `createRenderer({ hljs, math?, html?, idPrefix?, highlightBudget? })`, `buildDocument({ bodyHtml, title, css, pageSize?, head? })`, `isPageSize(size)` (whether `buildDocument` takes `size` as its `pageSize`), `titleOf(markdown, fallback)`, `escapeHtml(s)`, `cssString(s)`, `headingText(html)` |
+| `@threepenny/md2pdf/styles` | `pageMargins`: each style's `@page` margin at default spacing, e.g. `pageMargins.classic` is `'1in 1.1in 0.9in'` |
+| `@threepenny/md2pdf/styles/<name>.css` | Each style's on-screen look, scoped to `.markdown-body`. For `github`, load `github-markdown-css/github-markdown-light.css` first |
+| `@threepenny/md2pdf/styles/print/<name>.css` | Each style's print rules: page margins, running headers and page numbers, collapsed `<details>` sections printed open |
+
+| Name | Kind | Example | Note |
+|---|---|---|---|
+| `.markdown-body.markdown-body-wide` | Leading dot | `~/dev/md2pdf/styles/print/` | Ends in a slash; see [md2pdf.me](https://md2pdf.me) for `v2.5.0` |
+| `__init__.py.template_original` | Underscores | `../lib/fit.js/../lib/render.js` | `...args_with_a_long_name`, `__dirname_of_the_module` |
+| `snake_case_identifier.ext` | Version | `v2.5.0-beta.12.build.2026` | Address `192.168.100.200.255.255` |
+| https://example.com//double//slashes/path | Link | [someone.long@example.co.uk](mailto:someone.long@example.co.uk) | https://example.com/search?q=table&page=2#results |
+| [the/guide/getting-started `src/lib/fit.js`](https://example.com/guide) | Link around code | Short | Note |
+| `std::collections::HashMap::with_capacity` | Path | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 | `@threepenny/md2pdf/styles/print/<name>.css` |
