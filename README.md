@@ -14,7 +14,7 @@ Markdown is rendered to HTML with [markdown-it](https://github.com/markdown-it/m
 
 ## Install
 
-Requires Node.js and Google Chrome in `/Applications` (Chromium, Edge, Brave or Chrome Canary also work; see [Usage](#usage) to use one installed elsewhere).
+Requires Node.js and Google Chrome in `/Applications` or `~/Applications` (Chromium, Edge, Brave or Chrome Canary also work; see [Usage](#usage) to use one installed elsewhere).
 
 ```sh
 ./install.sh
@@ -54,13 +54,13 @@ A `--css` file's `@import`s resolve against it too. The rules they import come b
 
 From Finder, a single file opens in Preview when done; multiple files show a notification.
 
-md2pdf prints with the first of these it finds in `/Applications`: Google Chrome, Chromium, Microsoft Edge, Brave Browser, Google Chrome Canary. To use another Chrome-based browser, or one installed somewhere else, set `CHROME_PATH` to the program inside its app:
+md2pdf prints with the first of these it finds in `/Applications` or `~/Applications`: Google Chrome, Chromium, Microsoft Edge, Brave Browser, Google Chrome Canary. When the same browser is in both folders, md2pdf uses the one in `/Applications`. To use another Chrome-based browser, or one installed somewhere else, set `CHROME_PATH` to the program inside its app:
 
 ```sh
-CHROME_PATH="$HOME/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" md2pdf notes.md
+CHROME_PATH="/path/to/Google Chrome.app/Contents/MacOS/Google Chrome" md2pdf notes.md
 ```
 
-The Quick Action and the keyboard shortcut don't load your shell profile, so they don't see a `CHROME_PATH` set there: from Finder, md2pdf finds only a browser in `/Applications`. If yours is one of these but somewhere else, move it there.
+The Quick Action and the keyboard shortcut don't load your shell profile, so they don't see a `CHROME_PATH` set there: from Finder, md2pdf looks for a browser only in `/Applications` and `~/Applications`. If yours is one of the browsers above but is installed somewhere else, move it into either folder.
 
 ## Styles
 

@@ -128,13 +128,9 @@ function probeInChrome(htmlFile, dir, { afterLoad = false } = {}) {
   const report = `<script>${afterLoad ? `addEventListener('load', () => document.fonts.ready.then(() => { ${write} }));` : write}</script>`;
   writeFileSync(probed, readFileSync(htmlFile, 'utf8').replace('</body>', `${report}</body>`));
   // The browsers bin/md2pdf.js looks for, in its order.
-  const chrome = process.env.CHROME_PATH ?? [
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Applications/Chromium.app/Contents/MacOS/Chromium',
-    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-    '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
-    '/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary',
-  ].find((p) => existsSync(p));
+  const chrome = process.env.CHROME_PATH ?? ['Google Chrome', 'Chromium', 'Microsoft Edge', 'Brave Browser', 'Google Chrome Canary']
+    .flatMap((app) => ['/Applications', join(homedir(), 'Applications')].map((folder) => join(folder, `${app}.app/Contents/MacOS/${app}`)))
+    .find((p) => existsSync(p));
   const r = spawnSync(chrome, ['--headless', '--disable-gpu', '--no-first-run', `--user-data-dir=${join(dir, 'chrome')}`,
     '--window-size=816,1056', ...(afterLoad ? ['--virtual-time-budget=10000'] : []), '--dump-dom', `file://${probed}`],
     { encoding: 'utf8', timeout: 60000, maxBuffer: 64 << 20 });
@@ -3925,25 +3921,63 @@ test("the Quick Action shows only an error's first line, not the details below i
   assert.doesNotMatch(r.notified, /CHROME_PATH|Chrome:|boom/);
 });
 
-test("with no Chrome, the first line says to install it, and only the details mention CHROME_PATH (#137)", { skip: !existsSync('/bin/zsh') && 'needs zsh' }, () => {
-  // Hides everything in /Applications from md2pdf, as on a Mac without Chrome.
-  const noApps =
-    "import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';" +
-    "const real = fs.existsSync; fs.existsSync = (p) => !String(p).startsWith('/Applications/') && real(p);" +
+// Runs md2pdf as if only `apps` (paths under /Applications or ~/Applications) were installed, with HOME set to
+// `home`, which also holds the temp folders md2pdf leaves when it exits early. Instead of starting Chrome,
+// md2pdf prints "chose <program>" and exits 3.
+function chooseChrome(home, apps) {
+  const hook =
+    "import fs from 'node:fs'; import cp from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module';" +
+    `const apps = new Set(${JSON.stringify(apps)}); const real = fs.existsSync;` +
+    `fs.existsSync = (p) => (/\\/Applications\\//.test(String(p)) ? apps.has(String(p)) : real(p));` +
+    "cp.spawn = (program) => { process.stderr.write('chose ' + program + '\\n'); process.exit(3); };" +
     'syncBuiltinESMExports();';
-  const env = { ...process.env };
+  const env = { ...process.env, HOME: home, TMPDIR: home };
   delete env.CHROME_PATH;
-  const cli = spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(noApps)}`, CLI, join(FIXTURES, 'sample.md')], {
+  return spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(hook)}`, CLI, join(FIXTURES, 'sample.md')], {
     encoding: 'utf8',
     env,
   });
+}
+
+test('md2pdf finds a browser in ~/Applications, preferring /Applications only for the same browser (#146)', () => {
+  const home = mkdtempSync(join(tmpdir(), 'md2pdf-home-'));
+  const program = (folder, app) => join(folder, `${app}.app/Contents/MacOS/${app}`);
+  const mine = (app) => program(join(home, 'Applications'), app);
+  const chosen = (apps) => {
+    const r = chooseChrome(home, apps);
+    assert.equal(r.status, 3, r.stderr);
+    return r.stderr.match(/^chose (.*)$/m)[1];
+  };
+  try {
+    // Only in ~/Applications, for each browser md2pdf looks for.
+    for (const app of ['Google Chrome', 'Chromium', 'Microsoft Edge', 'Brave Browser', 'Google Chrome Canary']) {
+      assert.equal(chosen([mine(app)]), mine(app));
+    }
+    // The same browser in both folders: /Applications wins.
+    assert.equal(chosen([program('/Applications', 'Google Chrome'), mine('Google Chrome')]), program('/Applications', 'Google Chrome'));
+    // A browser md2pdf prefers wins from ~/Applications over one it prefers less in /Applications.
+    assert.equal(chosen([program('/Applications', 'Microsoft Edge'), mine('Google Chrome')]), mine('Google Chrome'));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("with no Chrome, the first line says to install it, and only the details mention CHROME_PATH (#137)", { skip: !existsSync('/bin/zsh') && 'needs zsh' }, () => {
+  // Nothing in /Applications or ~/Applications, as on a Mac without Chrome.
+  const home = mkdtempSync(join(tmpdir(), 'md2pdf-home-'));
+  let cli;
+  try {
+    cli = chooseChrome(home, []);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
   assert.equal(cli.status, 1);
   assert.equal(
     cli.stderr,
     "md2pdf: Couldn't find Chrome in Applications. Install Google Chrome there.\n" +
-      '  md2pdf looks in /Applications for Google Chrome, Chromium, Microsoft Edge, Brave Browser or Google Chrome Canary.\n' +
-      '  To use a browser installed elsewhere, set CHROME_PATH to the program inside its app, such as\n' +
-      `    ${join(homedir(), 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome')}\n`,
+      '  md2pdf looks in /Applications and ~/Applications for Google Chrome, Chromium, Microsoft Edge, Brave Browser or Google Chrome Canary.\n' +
+      '  To use a browser installed elsewhere, set CHROME_PATH to the program inside its app:\n' +
+      '    CHROME_PATH="/path/to/Google Chrome.app/Contents/MacOS/Google Chrome" md2pdf notes.md\n',
   );
   const r = quickAction({ stderr: cli.stderr.trimEnd().split('\n'), ok: false }, ['/docs/note.md']);
   assert.match(r.notified, /^md2pdf: 1 failed\nnote\.md: Couldn't find Chrome in Applications\. Install Google Chrome there\.\n$/m);
