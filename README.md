@@ -14,7 +14,7 @@ Markdown is rendered to HTML with [markdown-it](https://github.com/markdown-it/m
 
 ## Install
 
-Requires Node.js and Google Chrome (Chromium, Edge or Brave also work).
+Requires Node.js and Google Chrome in `/Applications` (Chromium, Edge, Brave or Chrome Canary also work; see [Usage](#usage) to use one installed elsewhere).
 
 ```sh
 ./install.sh
@@ -53,6 +53,14 @@ md2pdf notes.md --html          # also write the intermediate HTML (for tweaking
 A `--css` file's `@import`s resolve against it too. The rules they import come before the style, so where they and the style set the same thing equally specifically, the style wins; rules written in the file itself win.
 
 From Finder, a single file opens in Preview when done; multiple files show a notification.
+
+md2pdf prints with the first of these it finds in `/Applications`: Google Chrome, Chromium, Microsoft Edge, Brave Browser, Google Chrome Canary. To use another Chrome-based browser, or one installed somewhere else, set `CHROME_PATH` to the program inside its app:
+
+```sh
+CHROME_PATH="$HOME/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" md2pdf notes.md
+```
+
+The Quick Action and the keyboard shortcut don't load your shell profile, so they don't see a `CHROME_PATH` set there: from Finder, md2pdf finds only a browser in `/Applications`. If yours is one of these but somewhere else, move it there.
 
 ## Styles
 

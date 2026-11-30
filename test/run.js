@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdtempSync, readFileSync, readdirSync, existsSync, copyFileSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -3921,6 +3921,31 @@ test("the Quick Action shows only an error's first line, not the details below i
   }, ['/docs/note.md']);
   assert.match(r.notified, /^md2pdf: 1 failed\nnote\.md: Chrome quit before printing \(exit 1\)\. It may be updating; try again in a moment\.\n$/m);
   assert.doesNotMatch(r.notified, /CHROME_PATH|Chrome:|boom/);
+});
+
+test("with no Chrome, the first line says to install it, and only the details mention CHROME_PATH (#137)", { skip: !existsSync('/bin/zsh') && 'needs zsh' }, () => {
+  // Hides everything in /Applications from md2pdf, as on a Mac without Chrome.
+  const noApps =
+    "import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';" +
+    "const real = fs.existsSync; fs.existsSync = (p) => !String(p).startsWith('/Applications/') && real(p);" +
+    'syncBuiltinESMExports();';
+  const env = { ...process.env };
+  delete env.CHROME_PATH;
+  const cli = spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(noApps)}`, CLI, join(FIXTURES, 'sample.md')], {
+    encoding: 'utf8',
+    env,
+  });
+  assert.equal(cli.status, 1);
+  assert.equal(
+    cli.stderr,
+    "md2pdf: Couldn't find Chrome in Applications. Install Google Chrome there.\n" +
+      '  md2pdf looks in /Applications for Google Chrome, Chromium, Microsoft Edge, Brave Browser or Google Chrome Canary.\n' +
+      '  To use a browser installed elsewhere, set CHROME_PATH to the program inside its app, such as\n' +
+      `    ${join(homedir(), 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome')}\n`,
+  );
+  const r = quickAction({ stderr: cli.stderr.trimEnd().split('\n'), ok: false }, ['/docs/note.md']);
+  assert.match(r.notified, /^md2pdf: 1 failed\nnote\.md: Couldn't find Chrome in Applications\. Install Google Chrome there\.\n$/m);
+  assert.doesNotMatch(r.notified, /CHROME_PATH/);
 });
 
 // install.sh's lines that point the workflow at convert.sh, run on a copy of the workflow as if md2pdf

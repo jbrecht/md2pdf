@@ -115,8 +115,17 @@ function unknownStyle(name) {
 function findChrome() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
   const found = CHROME_CANDIDATES.find((p) => existsSync(p));
-  if (!found) throw new Error('Could not find Chrome. Install Google Chrome or set CHROME_PATH.');
-  return found;
+  if (found) return found;
+  // The Quick Action's notification shows only the first line, and a Quick Action can't see CHROME_PATH.
+  const apps = CHROME_CANDIDATES.map((p) => basename(p.slice(0, p.indexOf('.app/'))));
+  throw new Error(
+    [
+      "Couldn't find Chrome in Applications. Install Google Chrome there.",
+      `  md2pdf looks in /Applications for ${apps.slice(0, -1).join(', ')} or ${apps.at(-1)}.`,
+      '  To use a browser installed elsewhere, set CHROME_PATH to the program inside its app, such as',
+      `    ${join(homedir(), 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome')}`,
+    ].join('\n'),
+  );
 }
 
 // A stylesheet's text, with its relative url()s and @imports (a style's bundled fonts, say) made absolute:
