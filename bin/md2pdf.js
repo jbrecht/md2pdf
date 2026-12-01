@@ -234,8 +234,9 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 // What went wrong and what to do on the first line, the only one the Quick Action's notification shows,
 // so it never suggests setting CHROME_PATH, which a Quick Action can't see. The Chrome that ran and its
 // own output go below.
-function chromeFailed(chrome, first, { output = '', suggestChromePath = true } = {}) {
+function chromeFailed(chrome, first, { output = '', suggestChromePath = true, hint } = {}) {
   const lines = [first];
+  if (hint) lines.push(`  ${hint}`);
   if (suggestChromePath) lines.push('  If it keeps failing, set CHROME_PATH to a different Chrome-based browser.');
   lines.push(`  Chrome: ${chrome}`);
   if (output.trim()) lines.push("  Chrome's output:", ...output.trim().split('\n').map((l) => `    ${l}`));
@@ -244,11 +245,14 @@ function chromeFailed(chrome, first, { output = '', suggestChromePath = true } =
 
 const TRY_AGAIN = 'It may be updating; try again in a moment.';
 
+const MAX_CHROME_TIMEOUT_SECONDS = 86400;
 // How long Chrome gets to print one document before md2pdf stops it: far longer than a real print takes.
 const CHROME_TIMEOUT_SECONDS = (() => {
   const seconds = Number(process.env.MD2PDF_CHROME_TIMEOUT);
-  return seconds > 0 && seconds <= 86400 ? seconds : 60;
+  return seconds > 0 && seconds <= MAX_CHROME_TIMEOUT_SECONDS ? seconds : 60;
 })();
+// The limit the timeout message suggests trying next.
+const longerTimeout = (seconds) => Math.min(Math.ceil(Math.max(seconds * 5, 300)), MAX_CHROME_TIMEOUT_SECONDS);
 
 function cantStart(chrome, err) {
   if (!process.env.CHROME_PATH) return chromeFailed(chrome, `Chrome couldn't start (${err.code ?? err.message}). ${TRY_AGAIN}`);
@@ -315,7 +319,12 @@ function runChrome(chrome, htmlPath, pdfPath) {
     };
     const noResponse = () => {
       if (!settle()) return;
-      reject(chromeFailed(chrome, `Chrome didn't respond within ${CHROME_TIMEOUT_SECONDS} second${CHROME_TIMEOUT_SECONDS === 1 ? '' : 's'}, so md2pdf stopped it. ${TRY_AGAIN}`, { output: stderr }));
+      reject(
+        chromeFailed(chrome, `Chrome didn't respond within ${CHROME_TIMEOUT_SECONDS} second${CHROME_TIMEOUT_SECONDS === 1 ? '' : 's'}, so md2pdf stopped it. ${TRY_AGAIN}`, {
+          output: stderr,
+          hint: CHROME_TIMEOUT_SECONDS < MAX_CHROME_TIMEOUT_SECONDS && `If the document is just slow to print, give Chrome longer: MD2PDF_CHROME_TIMEOUT=${longerTimeout(CHROME_TIMEOUT_SECONDS)} md2pdf notes.md`,
+        }),
+      );
     };
     // A Chrome that stalls, as it can while it updates itself, never exits on its own. SIGKILL, as for
     // an interrupt; 'close' also waits for Chrome's helpers to let go of stderr, so don't wait on it forever.
