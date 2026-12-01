@@ -2088,6 +2088,62 @@ Text with a note.[^1]
   }
 });
 
+test("Newspaper prints a long address in the case it was typed in its lines of capitals (#163)", () => {
+  // A path in capitals can lead to another page, or to none.
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  const at = (place) => `https://www.stmarksparish.example.org/Notices/${place}`;
+  try {
+    const doc = createRenderer({ hljs }).render(`# Parish News
+
+A dateline with [page two](#dateline-words) and ${at('dateline')}
+
+## A headline with [page three](#headline-words) and ${at('headline')}
+
+A story.
+
+### A section head with [the notices](#section-words) and ${at('section')}
+
+#### A smaller head with [the rota](#smaller-words) and ${at('smaller')}
+
+> The hall was full by nine.
+> — The Treasurer, [by letter](#line-words), ${at('line')}
+
+> The hall was full by ten.
+>
+> — The Verger, [by post](#paragraph-words), ${at('paragraph')}
+
+> [!NOTE] A callout with [the hours](#callout-words) and ${at('callout')}
+> Its text.
+`);
+    writeFileSync(join(dir, 'capitals.html'), `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>${screenCss('newspaper')}</style></head>
+<body><article class="markdown-body">${doc}</article>
+<script>
+  window.probeOut = [...document.querySelectorAll('.markdown-body a:not(.header-anchor)')].map((a) => {
+    const own = getComputedStyle(a);
+    return {
+      place: a.getAttribute('href').split(/[/#]/).pop(),
+      address: a.classList.contains('markdown-address'),
+      around: getComputedStyle(a.parentElement).textTransform,
+      transform: own.textTransform,
+      caps: own.fontVariantCaps,
+      spacing: own.letterSpacing,
+    };
+  });
+</script></body></html>`);
+    const links = probeInChrome(join(dir, 'capitals.html'), dir);
+    const places = ['dateline', 'headline', 'section', 'smaller', 'line', 'paragraph', 'callout'];
+    assert.deepEqual(links.map((l) => l.place), places.flatMap((place) => [`${place}-words`, place]));
+    for (const link of links) {
+      assert.equal(link.address, !link.place.endsWith('-words'), link.place);
+      assert.equal(link.around, 'uppercase', `${link.place}: the text around it`);
+      if (link.address) assert.deepEqual([link.transform, link.caps, link.spacing], ['none', 'normal', 'normal'], link.place);
+      else assert.equal(link.transform, 'uppercase', link.place);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('no style lets a footnote mark start a line', () => {
   // Browsers may break a line between punctuation and the "[" that follows it.
   const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));

@@ -329,12 +329,11 @@
 .markdown-body a.markdown-address {
   word-break: var(--md2pdf-address-break);
 }
-/* On a story's small-capitals first line an address keeps its own case, which a web address's path needs. */
-.markdown-body > h1:first-child + p + p a.markdown-address,
-.markdown-body > h1:not(:first-child) + p a.markdown-address,
-.markdown-body > h2 + p a.markdown-address,
-.markdown-body > h2 + .markdown-italic-line + p a.markdown-address,
-.markdown-body > h1:not(:first-child) + .markdown-italic-line + p a.markdown-address {
+/* An address keeps its own case, which a web address's path needs, where the paper sets capitals: the
+   dateline, a headline or section head, a callout's title, a quote's attribution, a story's small-capitals
+   first line (#163). The renderer doesn't mark one in a table, so a heading row still prints it in capitals. */
+.markdown-body a.markdown-address {
+  text-transform: none;
   font-variant-caps: normal;
   letter-spacing: normal;
 }
