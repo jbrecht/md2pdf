@@ -651,6 +651,67 @@ test("a table is fitted to the page margins a --css file sets (#116)", () => {
   }
 });
 
+// Lays the fitted page out as it prints: at the printed column's width, with the style's print rules on,
+// which fitTables never sees, since it runs while the page is still laid out for the screen. Reports each
+// table that runs past the side of the page or past its own box. A box split between columns has one
+// rectangle per piece.
+const printedTablesProbe = (column) => `<script>
+  window.probeOut = () => {
+    const turnOn = (rules) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSMediaRule && rule.media.mediaText === 'print') rule.media.mediaText = 'all';
+        if (rule.cssRules) turnOn(rule.cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) turnOn(sheet.cssRules);
+    document.documentElement.style.width = '${column}px';
+    const page = document.documentElement.getBoundingClientRect();
+    const out = { columns: getComputedStyle(document.querySelector('.markdown-body')).columnCount, tables: [] };
+    for (const table of document.querySelectorAll('table')) {
+      const parent = table.parentElement;
+      const s = getComputedStyle(parent);
+      const edges = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((sum, p) => sum + parseFloat(s[p]), 0);
+      const box = parseFloat(s.width) - (s.boxSizing === 'border-box' ? edges : 0);
+      const pieces = [table, ...table.rows].flatMap((el) => [...el.getClientRects()]);
+      out.tables.push({
+        name: parent.tagName.toLowerCase() + ' > table: ' + table.textContent.trim().replace(/\\s+/g, ' ').slice(0, 40),
+        nested: !parent.matches('.markdown-body'),
+        pieces: pieces.length,
+        pastPage: Math.max(...pieces.map((r) => Math.max(r.right - page.right, page.left - r.left))),
+        pastBox: Math.max(...pieces.map((r) => r.width)) - box,
+      });
+    }
+    return out;
+  };
+</script></body>`;
+
+test('a table inside a list item, a quote, a callout or a collapsed section prints inside the page and its own box, in every style, at Letter and A4 (#157)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    copyFileSync(join(FIXTURES, 'overflowing-tables.md'), join(dir, 't.md'));
+    for (const style of STYLE_NAMES) {
+      for (const size of ['Letter', 'A4']) {
+        const name = `${style}-${size}`;
+        const r = run('--html', '-o', join(dir, `${name}.pdf`), '-s', style, '-p', size, join(dir, 't.md'));
+        assert.equal(r.status, 0, r.stderr);
+        const html = readFileSync(join(dir, `${name}.html`), 'utf8');
+        writeFileSync(join(dir, `${name}.html`), html.replace('</body>', printedTablesProbe(printedColumn(size, pageMargins[style]))));
+        const out = probeInChrome(join(dir, `${name}.html`), dir, { afterLoad: true });
+        // Newspaper is the style that prints in columns, narrower than the width its tables are fitted to.
+        if (style === 'newspaper') assert.equal(out.columns, '2', `${name}: the print rules are on`);
+        assert.deepEqual(out.tables.filter((t) => t.nested).map((t) => t.name.split(' > ')[0]), ['li', 'blockquote', 'div', 'details'], name);
+        for (const table of out.tables) {
+          assert.ok(table.pieces > 0, `${name}: ${table.name} is laid out`);
+          assert.ok(table.pastPage <= 1, `${name}: ${table.name} runs ${table.pastPage}px past the side of the page`);
+          assert.ok(table.pastBox <= 1, `${name}: ${table.name} is ${table.pastBox}px wider than its box`);
+        }
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('the CLI adds the table-fitting script only to a document with a table, after the formula one (#116)', () => {
   const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
   try {
