@@ -34,7 +34,10 @@ process.on('exit', () => rmSync(SUITE_TMP, { recursive: true, force: true, maxRe
 const CONFIG = join(mkdtempSync(join(tmpdir(), 'md2pdf-config-')), 'config.json');
 process.env.MD2PDF_CONFIG = CONFIG;
 
-const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+// Longer than the CLI gives Chrome for one document, so a run() that hangs fails its test instead of
+// stalling the suite. SIGTERM lets the CLI stop its Chrome and remove its temp folders.
+const CLI_TIMEOUT = 120_000;
+const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', timeout: CLI_TIMEOUT });
 // WCAG contrast ratio of two opaque CSS rgb() colors.
 function contrast(a, b) {
   const luminance = (rgb) => {
@@ -1566,6 +1569,45 @@ test('a Chrome that fails says so plainly, names the Chrome it ran and keeps its
     assert.match(r.stderr, /: Chrome couldn't start: the file at CHROME_PATH can't be run \(EACCES\)\. Check that it names/);
     assert.deepEqual(readdirSync(tmp), []);
   } finally {
+    rmSync(bin, { recursive: true, force: true });
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('a Chrome that never exits is stopped after the timeout, with a message and nothing left behind (#159)', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  const bin = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  // A stand-in Chrome that says something, then never exits. Like a stalled headless Chrome, it
+  // ignores SIGINT and SIGTERM.
+  const started = join(bin, 'started');
+  const chrome = join(bin, 'chrome');
+  writeFileSync(chrome, `#!/bin/sh\ntrap '' INT TERM HUP\necho $$ > '${started}'\necho 'stalled' >&2\nexec sleep 60\n`, { mode: 0o755 });
+  try {
+    const began = Date.now();
+    const r = spawnSync(process.execPath, [CLI, '-o', join(tmp, 'out.pdf'), join(FIXTURES, 'sample.md')], {
+      encoding: 'utf8',
+      env: { ...process.env, TMPDIR: tmp, CHROME_PATH: chrome, MD2PDF_CHROME_TIMEOUT: '1' },
+      timeout: 30_000,
+      killSignal: 'SIGKILL',
+    });
+    assert.equal(r.status, 1, `${r.error ?? ''}\n${r.stderr}`);
+    assert.ok(Date.now() - began < 20_000, 'it gave up at the timeout, not when the stand-in exited');
+    assert.equal(
+      r.stderr,
+      `md2pdf: ${join(FIXTURES, 'sample.md')}: Chrome didn't respond within 1 second, so md2pdf stopped it. It may be updating; try again in a moment.\n` +
+        '  If it keeps failing, set CHROME_PATH to a different Chrome-based browser.\n' +
+        `  Chrome: ${chrome}\n` +
+        "  Chrome's output:\n    stalled\n",
+    );
+    assert.equal(r.stdout, '');
+    assert.deepEqual(readdirSync(tmp), []);
+    assert.throws(() => process.kill(Number(readFileSync(started, 'utf8')), 0), { code: 'ESRCH' }, 'Chrome was stopped');
+  } finally {
+    try {
+      process.kill(Number(readFileSync(started, 'utf8')), 'SIGKILL');
+    } catch {
+      // Already gone, or never started.
+    }
     rmSync(bin, { recursive: true, force: true });
     rmSync(tmp, { recursive: true, force: true });
   }

@@ -84,7 +84,8 @@ Options:
 
 Environment:
   CHROME_PATH            Path to a Chrome/Chromium binary to use
-  MD2PDF_CONFIG          Config file (default: ${CONFIG_PATH})`;
+  MD2PDF_CONFIG          Config file (default: ${CONFIG_PATH})
+  MD2PDF_CHROME_TIMEOUT  Seconds Chrome gets to print each document (default: 60)`;
 
 function readConfig() {
   if (!existsSync(CONFIG_PATH)) return {};
@@ -243,6 +244,12 @@ function chromeFailed(chrome, first, { output = '', suggestChromePath = true } =
 
 const TRY_AGAIN = 'It may be updating; try again in a moment.';
 
+// How long Chrome gets to print one document before md2pdf stops it: far longer than a real print takes.
+const CHROME_TIMEOUT_SECONDS = (() => {
+  const seconds = Number(process.env.MD2PDF_CHROME_TIMEOUT);
+  return seconds > 0 && seconds <= 86400 ? seconds : 60;
+})();
+
 function cantStart(chrome, err) {
   if (!process.env.CHROME_PATH) return chromeFailed(chrome, `Chrome couldn't start (${err.code ?? err.message}). ${TRY_AGAIN}`);
   let folder = false;
@@ -296,15 +303,35 @@ function runChrome(chrome, htmlPath, pdfPath) {
     }
     let stderr = '';
     proc.stderr.on('data', (d) => (stderr += d));
-    // A Chrome that fails to start emits 'error' first, and main() may exit before its 'close' arrives.
-    proc.on('error', (err) => {
+    let timedOut = false;
+    let settled = false;
+    const settle = () => {
+      if (settled) return false;
+      settled = true;
+      clearTimeout(timer);
       if (chromeProc === proc) chromeProc = null;
       removeTempDir(profile);
+      return true;
+    };
+    const noResponse = () => {
+      if (!settle()) return;
+      reject(chromeFailed(chrome, `Chrome didn't respond within ${CHROME_TIMEOUT_SECONDS} second${CHROME_TIMEOUT_SECONDS === 1 ? '' : 's'}, so md2pdf stopped it. ${TRY_AGAIN}`, { output: stderr }));
+    };
+    // A Chrome that stalls, as it can while it updates itself, never exits on its own. SIGKILL, as for
+    // an interrupt; 'close' also waits for Chrome's helpers to let go of stderr, so don't wait on it forever.
+    const timer = setTimeout(() => {
+      timedOut = true;
+      proc.kill('SIGKILL');
+      setTimeout(noResponse, 5000).unref();
+    }, CHROME_TIMEOUT_SECONDS * 1000);
+    // A Chrome that fails to start emits 'error' first, and main() may exit before its 'close' arrives.
+    proc.on('error', (err) => {
+      if (!settle()) return;
       reject(cantStart(chrome, err));
     });
     proc.on('close', (code, signal) => {
-      if (chromeProc === proc) chromeProc = null;
-      removeTempDir(profile);
+      if (timedOut) return noResponse();
+      if (!settle()) return;
       if (code === 0 && existsSync(pdfPath)) resolvePromise();
       else if (code === 0) reject(chromeFailed(chrome, `Chrome quit without printing. ${TRY_AGAIN}`, { output: stderr }));
       else {
