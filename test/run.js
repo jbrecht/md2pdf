@@ -1,7 +1,7 @@
 // End-to-end tests: run the real CLI against fixtures and inspect the PDFs.
 // Run with: npm test
 
-import { test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdtempSync, readFileSync, readdirSync, existsSync, copyFileSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -37,7 +37,56 @@ process.env.MD2PDF_CONFIG = CONFIG;
 // Longer than the CLI gives Chrome for one document, so a run() that hangs fails its test instead of
 // stalling the suite. SIGTERM lets the CLI stop its Chrome and remove its temp folders.
 const CLI_TIMEOUT = 120_000;
-const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', timeout: CLI_TIMEOUT });
+
+// A Chrome launch sometimes aborts mid-suite with dyld unable to load Chrome's framework, which says
+// nothing about the change under test. Such a run is tried once more, and the suite ends by naming the
+// tests it happened in. Only that signature is retried: a Chrome that quits for any other reason fails
+// its test at once.
+const retried = [];
+let currentTest = '';
+beforeEach((t) => {
+  currentTest = t.name;
+});
+// True for a result of the CLI or of Chrome itself, as spawnSync returns it.
+const lostFramework = (r) =>
+  (r.signal === 'SIGABRT' || /Chrome quit before printing \(stopped by SIGABRT\)/.test(r.stderr ?? '')) &&
+  /Library not loaded: .*Framework/.test(r.stderr ?? '');
+const RETRY_PAUSE = 2000;
+const retrySummary = (names = retried) => {
+  if (!names.length) return '';
+  const tests = [...new Set(names)];
+  return (
+    `\nA Chrome launch aborted during this run, unable to load Chrome's framework. ${tests.length === 1 ? 'This test' : 'These tests'} ran a launch a second time because of it:\n` +
+    tests.map((name) => `  ${name}\n`).join('') +
+    'One that still failed is likely Chrome, not the change: run it again alone.\n'
+  );
+};
+process.on('exit', () => process.stdout.write(retrySummary()));
+function retryLostFramework(attempt) {
+  const r = attempt();
+  if (!lostFramework(r)) return r;
+  retried.push(currentTest);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_PAUSE);
+  return attempt();
+}
+const run = (...args) => retryLostFramework(() => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', timeout: CLI_TIMEOUT }));
+// run() for a test that must keep answering while the CLI runs, as one serving it files does.
+async function runAsync(...args) {
+  const once = () =>
+    new Promise((done) => {
+      const cli = spawn(process.execPath, [CLI, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+      let stdout = '';
+      let stderr = '';
+      cli.stdout.on('data', (d) => (stdout += d));
+      cli.stderr.on('data', (d) => (stderr += d));
+      cli.on('close', (status, signal) => done({ status, signal, stdout, stderr }));
+    });
+  const r = await once();
+  if (!lostFramework(r)) return r;
+  retried.push(currentTest);
+  await new Promise((waited) => setTimeout(waited, RETRY_PAUSE));
+  return once();
+}
 // WCAG contrast ratio of two opaque CSS rgb() colors.
 function contrast(a, b) {
   const luminance = (rgb) => {
@@ -134,9 +183,9 @@ function probeInChrome(htmlFile, dir, { afterLoad = false } = {}) {
   const chrome = process.env.CHROME_PATH ?? ['Google Chrome', 'Chromium', 'Microsoft Edge', 'Brave Browser', 'Google Chrome Canary']
     .flatMap((app) => ['/Applications', join(homedir(), 'Applications')].map((folder) => join(folder, `${app}.app/Contents/MacOS/${app}`)))
     .find((p) => existsSync(p));
-  const r = spawnSync(chrome, ['--headless', '--disable-gpu', '--no-first-run', `--user-data-dir=${join(dir, 'chrome')}`,
+  const r = retryLostFramework(() => spawnSync(chrome, ['--headless', '--disable-gpu', '--no-first-run', `--user-data-dir=${join(dir, 'chrome')}`,
     '--window-size=816,1056', ...(afterLoad ? ['--virtual-time-budget=10000'] : []), '--dump-dom', `file://${probed}`],
-    { encoding: 'utf8', timeout: 60000, maxBuffer: 64 << 20 });
+    { encoding: 'utf8', timeout: 60000, maxBuffer: 64 << 20 }));
   const json = r.stdout.match(/<pre id="probe-out">([^<]*)<\/pre>/)?.[1];
   assert.ok(json, `no output from Chrome: ${r.stderr}`);
   return JSON.parse(json.replaceAll('&gt;', '>').replaceAll('&lt;', '<').replaceAll('&amp;', '&'));
@@ -197,9 +246,10 @@ const SIGNATURE_JS = `
 
 test('converts Markdown to a PDF next to the source file', () => {
   const dir = workspace();
-  const out = execFileSync(process.execPath, [CLI, join(dir, 'sample.md')], { encoding: 'utf8' });
+  const r = run(join(dir, 'sample.md'));
+  assert.equal(r.status, 0, r.stderr);
   const pdf = join(dir, 'sample.pdf');
-  assert.equal(out.trim(), pdf);
+  assert.equal(r.stdout.trim(), pdf);
   assert.ok(readFileSync(pdf, 'latin1').startsWith('%PDF-'));
   assert.ok(pageCount(pdf) >= 1);
 });
@@ -262,7 +312,7 @@ test('a checkout installed without KaTeX still converts, printing formulas as so
       symlinkSync(join(ROOT, 'node_modules', pkg), join(dir, 'node_modules', pkg));
     }
     writeFileSync(join(dir, 'euler.md'), '# Euler\n\nIt says $e^{i\\pi} + 1 = 0$.\n');
-    const r = spawnSync(process.execPath, [join(dir, 'bin', 'md2pdf.js'), '--html', join(dir, 'euler.md')], { encoding: 'utf8' });
+    const r = retryLostFramework(() => spawnSync(process.execPath, [join(dir, 'bin', 'md2pdf.js'), '--html', join(dir, 'euler.md')], { encoding: 'utf8' }));
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, /^md2pdf: KaTeX isn't installed, so formulas print as their source; run .*install\.sh again\n$/);
     const html = readFileSync(join(dir, 'euler.html'), 'utf8');
@@ -1537,6 +1587,109 @@ test('buildDocument takes only the page sizes the CLI takes, and writes them as 
   const { proxy, revoke } = Proxy.revocable({}, {});
   revoke();
   assert.throws(() => doc(proxy), { message: /pageSize an object isn't/ });
+});
+
+// A stand-in Chrome whose first `failures` launches die as `failure` says, by default as a Chrome that
+// can't load its framework does. Later launches print: a PDF where --print-to-pdf names one, and a probe's output.
+const LOST_FRAMEWORK = `echo 'dyld[1]: Library not loaded: /private/var/folders/x/T/code_sign_clone/Google Chrome Framework.framework/Versions/158.0.8127.38/Google Chrome Framework' >&2\nkill -ABRT $$`;
+function standInChrome(failures, failure = LOST_FRAMEWORK) {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  const count = join(dir, 'launches');
+  const chrome = join(dir, 'chrome');
+  writeFileSync(
+    chrome,
+    `#!/bin/sh
+n=$(cat '${count}' 2>/dev/null || echo 0)
+echo $((n + 1)) > '${count}'
+if [ "$n" -lt ${failures} ]; then
+${failure}
+fi
+for a; do case "$a" in --print-to-pdf=*) printf '%%PDF-1.4\\n' > "\${a#--print-to-pdf=}" ;; esac; done
+echo '<pre id="probe-out">"printed"</pre>'
+`,
+    { mode: 0o755 },
+  );
+  return { chrome, launches: () => Number(readFileSync(count, 'utf8')) };
+}
+// Runs `body` with CHROME_PATH naming a stand-in, and forgets the retries it caused. `body` gets a
+// function that lists them, apart from any real one earlier in the run.
+async function withChrome(chrome, body) {
+  const real = process.env.CHROME_PATH;
+  const before = retried.length;
+  process.env.CHROME_PATH = chrome;
+  try {
+    return await body(() => retried.slice(before));
+  } finally {
+    if (real === undefined) delete process.env.CHROME_PATH;
+    else process.env.CHROME_PATH = real;
+    retried.length = before;
+  }
+}
+
+test("a launch that aborts unable to load Chrome's framework runs once more, and the suite names its test (#164)", async (t) => {
+  const dir = workspace();
+  assert.equal(retrySummary([]), '');
+
+  let fake = standInChrome(1);
+  await withChrome(fake.chrome, async (faked) => {
+    const r = run(join(dir, 'sample.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(fake.launches(), 2);
+    assert.deepEqual(faked(), [t.name]);
+
+    fake = standInChrome(1);
+    process.env.CHROME_PATH = fake.chrome;
+    const async = await runAsync(join(dir, 'sample.md'));
+    assert.equal(async.status, 0, async.stderr);
+    assert.equal(fake.launches(), 2);
+
+    fake = standInChrome(1);
+    process.env.CHROME_PATH = fake.chrome;
+    writeFileSync(join(dir, 'page.html'), '<body></body>');
+    assert.equal(probeInChrome(join(dir, 'page.html'), dir), 'printed');
+    assert.equal(fake.launches(), 2);
+
+    assert.deepEqual(faked(), [t.name, t.name, t.name]);
+    assert.equal(
+      retrySummary(faked()),
+      "\nA Chrome launch aborted during this run, unable to load Chrome's framework. This test ran a launch a second time because of it:\n" +
+        `  ${t.name}\n` +
+        'One that still failed is likely Chrome, not the change: run it again alone.\n',
+    );
+  });
+});
+
+test('a launch that aborts that way twice fails its test, after two tries (#164)', async () => {
+  const dir = workspace();
+  const fake = standInChrome(99);
+  await withChrome(fake.chrome, (faked) => {
+    const r = run(join(dir, 'sample.md'));
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /Chrome quit before printing \(stopped by SIGABRT\)/);
+    assert.equal(fake.launches(), 2);
+    assert.equal(faked().length, 1);
+  });
+});
+
+test('a Chrome that quits for another reason is not run again (#164)', async () => {
+  const dir = workspace();
+  const dyld = LOST_FRAMEWORK.split('\n')[0];
+  for (const [what, failure] of [
+    ['aborts without the dyld error', "echo 'Check failed' >&2\nkill -ABRT $$"],
+    ['exits with the dyld error', `${dyld}\nexit 3`],
+    ['is killed with the dyld error', `${dyld}\nkill -KILL $$`],
+    ['exits and says nothing', 'exit 1'],
+  ]) {
+    const fake = standInChrome(99, failure);
+    await withChrome(fake.chrome, async (faked) => {
+      for (const r of [run(join(dir, 'sample.md')), await runAsync(join(dir, 'sample.md'))]) {
+        assert.equal(r.status, 1, what);
+        assert.match(r.stderr, /Chrome quit before printing/, what);
+      }
+      assert.equal(fake.launches(), 2, what);
+      assert.deepEqual(faked(), [], what);
+    });
+  }
 });
 
 test('a Chrome that fails to start leaves nothing in the temp folder', () => {
@@ -3262,11 +3415,8 @@ test("a --css file's @import of a web address takes effect (#107)", async () => 
     writeFileSync(css, `@import url("http://127.0.0.1:${server.address().port}/fonts.css");
 .markdown-body { font-family: "md2pdf Web", Georgia; }`);
     // Not run(): the server answers from this process, which spawnSync would block.
-    const cli = spawn(process.execPath, [CLI, '--css', css, join(dir, 'sample.md')], { stdio: ['ignore', 'ignore', 'pipe'] });
-    let stderr = '';
-    cli.stderr.on('data', (d) => (stderr += d));
-    const status = await new Promise((done) => cli.on('close', done));
-    assert.equal(status, 0, stderr);
+    const r = await runAsync('--css', css, join(dir, 'sample.md'));
+    assert.equal(r.status, 0, r.stderr);
     const fonts = pdfFonts(join(dir, 'sample.pdf'));
     assert.ok(fonts.includes('ComicNeue-Bold'), fonts.join(' '));
   } finally {
