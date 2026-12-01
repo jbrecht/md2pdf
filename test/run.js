@@ -213,7 +213,7 @@ function computedSpacing(htmlFile, dir) {
   return probeInChrome(probed, dir);
 }
 
-const STYLE_NAMES = ['github', 'classic', 'academic', 'modern', 'report', 'resume', 'worksheet', 'gothic', 'sandwake', 'elvish', 'cyberpunk', 'newspaper'];
+const STYLE_NAMES = ['github', 'classic', 'academic', 'modern', 'report', 'resume', 'worksheet', 'gothic', 'sandwake', 'elvish', 'cyberpunk', 'newspaper', 'fiendish'];
 
 // The CSS a page loads to show a style on screen, without its print rules.
 const screenCss = (style) =>
@@ -2293,7 +2293,7 @@ Text with a note.[^1]
 </script></body></html>`);
       const out = probeInChrome(join(dir, 'addresses.html'), dir, { afterLoad: true });
       assert.deepEqual(out.problems, [], style);
-      if (['classic', 'academic', 'gothic', 'sandwake', 'newspaper'].includes(style)) {
+      if (['classic', 'academic', 'gothic', 'sandwake', 'newspaper', 'fiendish'].includes(style)) {
         assert.ok(out.justified >= 3, `${style}: only ${out.justified} addresses in justified text`);
         // Most widths leave room after "at" for the address's start, so it starts there.
         assert.ok(out.sameLine > out.widths / 2, `${style}: the address started on the line it falls on at only ${out.sameLine} of ${out.widths} widths`);
@@ -3357,6 +3357,45 @@ test("cyberpunk style numbers only the document's own ## sections", () => {
   }
 });
 
+test('fiendish style prints with its bundled fonts', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# Title\n\nPreamble.\n\n## Clause\n\n##### Note\n\nPlain, **bold**, *italic* and `code` text.\n');
+    const r = run('-s', 'fiendish', join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const fonts = pdfFonts(join(dir, 'one.pdf'));
+    for (const face of ['Cinzel-Bold', 'Cinzel-Regular', 'LibreCaslonText-Regular', 'LibreCaslonText-Bold', 'LibreCaslonText-Italic', 'CourierPrime-Regular']) assert.ok(fonts.includes(face), `${face} not in ${fonts}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("fiendish style numbers the document's own ## clauses, starting again under each #", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const html = createRenderer({ hljs }).render('# Pact\n\n## One\n\n> ## Quoted\n\n> [!note]\n> ## In a callout\n\n## Two\n\n# Addendum\n\n## Three\n');
+    writeFileSync(join(dir, 'clauses.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('fiendish')}</style></head>
+<body><article class="markdown-body">${html}</article>
+<script>
+  // Where each heading's own text starts, from its box's left edge: after its clause number, if it has one.
+  window.probeOut = () => Object.fromEntries([...document.querySelectorAll('h2')].map((h) => {
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    return [h.textContent.trim(), range.getClientRects()[0].left - h.getBoundingClientRect().left - parseFloat(getComputedStyle(h).paddingLeft)];
+  }));
+</script></body></html>`);
+    const at = probeInChrome(join(dir, 'clauses.html'), dir, { afterLoad: true });
+    assert.ok(at.One > 20, `Clause I. takes no room: ${JSON.stringify(at)}`);
+    assert.ok(at.Two > at.One + 2, `the second clause isn't II: ${JSON.stringify(at)}`);
+    // The addendum starts the clauses again, at I.
+    assert.ok(Math.abs(at.Three - at.One) < 0.5, `the addendum's first clause isn't I: ${JSON.stringify(at)}`);
+    for (const nested of ['Quoted', 'In a callout']) assert.ok(at[nested] < 1, `${nested} is numbered: ${JSON.stringify(at)}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('classic style renders with its own stylesheet', () => {
   const dir = workspace();
   const r = run('-s', 'classic', '--html', join(dir, 'sample.md'));
@@ -3378,6 +3417,7 @@ for (const [style, marker] of [
   ['elvish', /md2pdf Cormorant Unicase/],
   ['cyberpunk', /md2pdf Chakra Petch/],
   ['newspaper', /md2pdf Bodoni Moda/],
+  ['fiendish', /md2pdf Cinzel/],
 ]) {
   test(`${style} style renders with its own stylesheet`, () => {
     const dir = workspace();

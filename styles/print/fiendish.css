@@ -1,0 +1,92 @@
+/* Fiendish: the print-only rules (page margins, running headers and page numbers). Load after
+   ../fiendish.css when printing; a page that only shows the document on screen leaves this out. */
+
+:root {
+  /* The document's first heading, for the running header; set by the renderer or the page showing it. */
+  --document-title: "";
+}
+
+/* From the second page on, the instrument's title runs across the top over a rule; every page has a
+   place for the Borrower's initials and its number. Margin boxes don't see the document's variables,
+   so these repeat fiendish.css's fonts and colors. */
+@page {
+  margin: 1in 1.1in 0.95in;
+  @top-center {
+    content: var(--document-title);
+    vertical-align: bottom;
+    margin-bottom: 24pt;
+    padding-bottom: 5pt;
+    border-bottom: 0.75pt solid #141210;
+    font-family: "md2pdf Cinzel", Trajan, Optima, Georgia, serif;
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: #141210;
+  }
+  @bottom-left {
+    content: "Initial here\00a0\00a0________";
+    vertical-align: top;
+    margin-top: 18pt;
+    font-family: "md2pdf Libre Caslon Text", "Big Caslon", Georgia, serif;
+    font-size: 9pt;
+    font-style: italic;
+    color: #5c5650;
+  }
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    vertical-align: top;
+    margin-top: 18pt;
+    font-family: "md2pdf Cinzel", Trajan, Optima, Georgia, serif;
+    /* Bold, the weight the headings already load: a browser's print dialog loads only the faces the
+       document uses, so a weight used nowhere else falls back here. */
+    font-weight: 700;
+    font-size: 8pt;
+    letter-spacing: 0.14em;
+    color: #b8210f;
+  }
+}
+@page :first {
+  @top-center {
+    content: "";
+    border: 0;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  background: #fff;
+}
+
+/* A PDF can't be clicked, so a collapsed section prints open, its summary kept with what follows. After it
+   comes a paragraph's space, or its last block's if that is more. A section that ends a quote, callout,
+   table cell, or the last item of a list inside one of those or another list, gives up that space, and so
+   do the sections and last block inside it, up to three sections deep, so none shows inside; at the end of
+   a nested list, the next item is then an item's space away, as after text. */
+.markdown-body details {
+  margin-bottom: calc(9 * var(--fiendish-pt) * var(--md2pdf-space));
+}
+.markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child,
+.markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child > :last-child,
+.markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child > details:last-child > :last-child,
+.markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child > details:last-child > details:last-child > :last-child {
+  margin-bottom: 0;
+}
+.markdown-body details::details-content {
+  content-visibility: visible;
+}
+.markdown-body details:not([open]) > summary {
+  list-style-type: disclosure-open;
+}
+.markdown-body details > summary {
+  break-after: avoid;
+}
+
+/* Nothing follows the document's last block, so Safari keeps no space below it: it starts a blank
+   page for that space when it runs past the end of a page. Only Safari, since Chrome's margin-trim
+   also drops the space above a block that a page break moves. */
+@supports (font: -apple-system-body) {
+  .markdown-body {
+    margin-trim: block-end;
+  }
+}
