@@ -850,15 +850,26 @@
   .markdown-body > pre {
     margin-right: 1px;
   }
+  /* Chrome can't slice an image between columns: one taller than a column runs off the foot of the
+     page and prints over the top of the next. So an image is scaled to fit a column; printed, 100vh
+     is the height of the page's text area, and the 2em leaves room for the foot of a quote or list
+     around it. An image with a width of its own keeps that width, and its shape inside it. */
+  .markdown-body img {
+    max-height: calc(100vh - 2em);
+    object-fit: contain;
+  }
   /* A PDF's links back from a footnote lead nowhere useful. */
   .markdown-body .footnote-backref {
     display: none;
   }
   /* Safari can't print columns: it slices them into pages through the middle of a line. It prints
-     one column. */
+     one column, where a tall image is sliced between pages and needs no scaling. */
   @supports (font: -apple-system-body) {
     .markdown-body {
       columns: auto;
+    }
+    .markdown-body img {
+      max-height: none;
     }
   }
 }

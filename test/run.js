@@ -2984,6 +2984,80 @@ test('newspaper style keeps a quote and its attribution a pull quote, and a lett
   }
 });
 
+// A picture three and two-thirds times as tall as it is wide: taller than a Letter or an A4 page once it's
+// as wide as one of Newspaper's two columns.
+const TALL_PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="1100"><rect width="300" height="1100" fill="#345"/></svg>';
+
+test('newspaper style prints a picture taller than the page on one page, at Letter and A4 (#169)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'tall.svg'), TALL_PICTURE);
+    // The nameplate and the first line fill page one's columns too far for the picture, which starts
+    // page two. Left taller than the page, it runs on over a third page's text.
+    writeFileSync(join(dir, 'tall.md'), '# The Paper\n\nBefore the picture.\n\n![Tall](tall.svg)\n\nAfter the picture.\n');
+    for (const size of ['Letter', 'A4']) {
+      const r = run('-o', join(dir, `${size}.pdf`), '-s', 'newspaper', '-p', size, join(dir, 'tall.md'));
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(pageCount(join(dir, `${size}.pdf`)), 2, size);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("newspaper style scales a tall picture to the printed page's height, and keeps its shape (#169)", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'tall.svg'), TALL_PICTURE);
+    writeFileSync(join(dir, 'tall.md'), '![Tall](tall.svg)\n\n> [!NOTE]\n> ![Tall](tall.svg)\n\n- ![Tall](tall.svg)\n\n> ![Tall](tall.svg)\n\n![[tall.svg|300]]\n\n![Short](images/bar.png)\n');
+    mkdirSync(join(dir, 'images'));
+    copyFileSync(join(FIXTURES, 'images', 'bar.png'), join(dir, 'images', 'bar.png'));
+    const r = run('--html', '-s', 'newspaper', join(dir, 'tall.md'));
+    assert.equal(r.status, 0, r.stderr);
+    // With the print rules on, the window stands in for the printed page: 100vh is the window's height
+    // here and the height of the page's text area in print.
+    writeFileSync(join(dir, 'tall.html'), readFileSync(join(dir, 'tall.html'), 'utf8').replace('</body>', `<script>
+  window.probeOut = () => {
+    const screen = [...document.images].map((img) => img.getBoundingClientRect().height);
+    const turnOn = (rules) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSMediaRule && rule.media.mediaText === 'print') rule.media.mediaText = 'all';
+        if (rule.cssRules) turnOn(rule.cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) turnOn(sheet.cssRules);
+    return {
+      page: innerHeight,
+      columns: getComputedStyle(document.querySelector('.markdown-body')).columnCount,
+      images: [...document.images].map((img, i) => {
+        const box = img.getBoundingClientRect();
+        return { in: img.closest('.markdown-alert, li, blockquote')?.tagName.toLowerCase() ?? 'p', alt: img.alt, width: box.width, height: box.height, screen: screen[i], fit: getComputedStyle(img).objectFit };
+      }),
+    };
+  };
+</script></body>`));
+    const out = probeInChrome(join(dir, 'tall.html'), dir, { afterLoad: true });
+    assert.equal(out.columns, '2', 'the print rules are on');
+    assert.deepEqual(out.images.map((img) => `${img.in} ${img.alt}`), ['p Tall', 'div Tall', 'li Tall', 'blockquote Tall', 'p tall.svg', 'p Short']);
+    for (const img of out.images.slice(0, 4)) {
+      assert.ok(img.screen > out.page, `${img.in}: the picture is ${img.screen}px tall on screen, taller than the ${out.page}px window`);
+      assert.ok(img.height < out.page, `${img.in}: the picture prints ${img.height}px tall on a ${out.page}px page`);
+      assert.ok(img.height > out.page * 0.9, `${img.in}: the picture prints ${img.height}px tall, well short of the ${out.page}px page`);
+      assert.ok(Math.abs(img.height / img.width - 1100 / 300) < 0.01, `${img.in}: the picture prints ${img.width} by ${img.height}px, out of shape`);
+    }
+    // A picture given a width keeps it, so its box is too short for its shape; the picture is drawn
+    // whole inside the box, not stretched to it.
+    const sized = out.images[4];
+    assert.equal(sized.width, 300);
+    assert.ok(sized.height < out.page, `a picture given a width prints ${sized.height}px tall on a ${out.page}px page`);
+    assert.equal(sized.fit, 'contain');
+    const short = out.images[5];
+    assert.ok(short.height < out.page / 2 && short.height > 0, `a short picture is ${short.height}px tall`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("cyberpunk style numbers only the document's own ## sections", () => {
   const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
   try {
