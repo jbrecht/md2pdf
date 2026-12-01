@@ -767,17 +767,25 @@
 /* Printed, the text runs in two columns, or one on paper too narrow for two. The nameplate, the
    dateline, headlines and their decks, telegrams, tables, rules and the footnotes run across both.
    On screen it stays one column: two would have to be read down the whole story and back up. */
+:where(.markdown-body) {
+  /* The printed columns, declared outside the print rules for the script that fits tables, which runs
+     before they're on: it leaves in its column a block whose tables fit one. To print other columns,
+     set these, not columns itself. */
+  --md2pdf-print-columns: 14em 2;
+  --md2pdf-print-column-gap: calc(28 / 14 * var(--md2pdf-font-size));
+}
 @media print {
   .markdown-body {
-    columns: 14em 2;
-    column-gap: calc(28 / 14 * var(--md2pdf-font-size));
+    columns: var(--md2pdf-print-columns);
+    column-gap: var(--md2pdf-print-column-gap);
   }
   .markdown-body > :is(h1, h1:first-child + p, h2, h2 + .markdown-italic-line, h1 + .markdown-italic-line, pre, table, hr, .footnotes, .page-break) {
     column-span: all;
   }
   /* A table is fitted to the page's width, not a column's, so a list, quote, callout or collapsed
-     section that holds one runs across both columns with it. */
-  .markdown-body > :has(table) {
+     section that holds one runs across both columns with it, unless the fitting script has marked it:
+     every table in it fits a column as it is. Where that script doesn't run, each one runs across. */
+  .markdown-body > :has(table):not([data-md2pdf-in-column]) {
     column-span: all;
   }
   /* Chrome ignores break-after: page on a block that spans the columns, and on one inside them, but
