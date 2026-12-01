@@ -769,6 +769,11 @@
   .markdown-body > :is(h1, h1:first-child + p, h2, h2 + .markdown-italic-line, h1 + .markdown-italic-line, pre, table, hr, .footnotes, .page-break) {
     column-span: all;
   }
+  /* A table is fitted to the page's width, not a column's, so a list, quote, callout or collapsed
+     section that holds one runs across both columns with it. */
+  .markdown-body > :has(table) {
+    column-span: all;
+  }
   /* Chrome ignores break-after: avoid on a headline that spans the columns, and can leave it alone at
      the foot of a page. Each headline and deck keeps room for three lines of its story below its own
      gap and gives that room back with a negative margin, so one that would end a page moves to the
