@@ -1658,6 +1658,7 @@ test('a Chrome that never exits is stopped after the timeout, with a message and
     assert.equal(
       r.stderr,
       `md2pdf: ${join(FIXTURES, 'sample.md')}: Chrome didn't respond within 1 second, so md2pdf stopped it. It may be updating; try again in a moment.\n` +
+        '  If the document is just slow to print, give Chrome longer: MD2PDF_CHROME_TIMEOUT=300 md2pdf notes.md\n' +
         '  If it keeps failing, set CHROME_PATH to a different Chrome-based browser.\n' +
         `  Chrome: ${chrome}\n` +
         "  Chrome's output:\n    stalled\n",

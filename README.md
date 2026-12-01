@@ -62,7 +62,7 @@ CHROME_PATH="/path/to/Google Chrome.app/Contents/MacOS/Google Chrome" md2pdf not
 
 The Quick Action and the keyboard shortcut don't load your shell profile, so they don't see a `CHROME_PATH` set there: from Finder, md2pdf looks for a browser only in `/Applications` and `~/Applications`. If yours is one of the browsers above but is installed somewhere else, move it into either folder.
 
-A Chrome that stops responding, as it can while it updates itself, would otherwise leave a conversion waiting forever. md2pdf gives Chrome 60 seconds to print each document, then stops it and reports that it didn't respond. For a document that really takes longer, set `MD2PDF_CHROME_TIMEOUT` to a number of seconds. Like `CHROME_PATH`, it reaches only the `md2pdf` command, not the Quick Action or the shortcut.
+A Chrome that stops responding, as it can while it updates itself, would otherwise leave a conversion waiting forever. md2pdf gives Chrome 60 seconds to print each document, then stops it and reports that it didn't respond. For a document that really takes longer, set `MD2PDF_CHROME_TIMEOUT` to a number of seconds, as the message shows. Like `CHROME_PATH`, it reaches only the `md2pdf` command, not the Quick Action or the shortcut.
 
 ## Styles
 
