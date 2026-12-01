@@ -1,0 +1,544 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import hljs from 'highlight.js';
+import { createRenderer } from '../lib/render.js';
+import { FIXTURES, run, pageCount, pdfFonts, workspace, probeInChrome, screenCss, stylesheetWithFonts } from './helpers.js';
+
+test('worksheet style prints with its bundled fonts', () => {
+  // One page, so it has no page number, which is set in Fredoka too.
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# Title\n\nPlain, **bold** and *italic* text.\n');
+    const r = run('-s', 'worksheet', join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    assert.equal(pageCount(join(dir, 'one.pdf')), 1);
+    const fonts = pdfFonts(join(dir, 'one.pdf'));
+    for (const face of ['Andika', 'Andika-Bold', 'Andika-Italic', 'FredokaLight-SemiBold']) assert.ok(fonts.includes(face), `${face} not in ${fonts}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('gothic style prints with its bundled fonts', () => {
+  // One page, so it has no page number, which is set in IM Fell too.
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# Title\n\nPlain, **bold** and *italic* text.\n');
+    const r = run('-s', 'gothic', join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    assert.equal(pageCount(join(dir, 'one.pdf')), 1);
+    const fonts = pdfFonts(join(dir, 'one.pdf'));
+    for (const face of ['GrenzeGotisch-SemiBold', 'IM_FELL_English_Roman', 'IM_FELL_English_Italic']) assert.ok(fonts.includes(face), `${face} not in ${fonts}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Classic and Modern ask for Mac fonts first. A face of the same name covering only a private-use character
+// shadows the Mac's own, as if the computer lacked it.
+for (const [style, macFont, prefix] of [
+  ['classic', 'Iowan Old Style', 'Literata'],
+  ['modern', 'Avenir Next', 'NunitoSans12ptExtraLight12pt'],
+]) {
+  const faces = ['Regular', 'Bold', 'Italic', 'BoldItalic'].map((face) => `${prefix}-${face}`);
+  const hideMacFont = (extra = '') => stylesheetWithFonts(`${[400, 700].flatMap((weight) => ['normal', 'italic'].map((fontStyle) =>
+    `@font-face { font-family: "${macFont}"; font-weight: ${weight}; font-style: ${fontStyle}; unicode-range: U+E000;
+  src: url("fonts/comic-neue/comic-neue-latin-400-normal.woff2") format("woff2"); }`)).join('\n')}\n${extra}`);
+
+  test(`${style} style falls back to its bundled font without ${macFont} (#38)`, () => {
+    const dir = workspace();
+    // Modern's h2 is 600, which its bold serves; the Polish needs the latin-ext files.
+    writeFileSync(join(dir, 'one.md'), '# Title\n\n## Section\n\nPlain, **bold**, *italic* and ***both***: zażółć gęślą jaźń.\n');
+    const r = run('-s', style, '--css', hideMacFont(), join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    assert.deepEqual(pdfFonts(join(dir, 'one.pdf')).sort(), [...faces].sort());
+  });
+
+  test(`${style} style's bundled font sets about as wide as ${macFont} (#38)`, () => {
+    const dir = workspace();
+    writeFileSync(join(dir, 'one.md'), 'Text.\n');
+    const width = (css) => {
+      const r = run('-s', style, '--html', ...(css ? ['--css', css] : []), join(dir, 'one.md'));
+      assert.equal(r.status, 0, r.stderr);
+      const html = join(dir, 'one.html');
+      writeFileSync(html, readFileSync(html, 'utf8').replace('</body>', `<script>
+        window.probeOut = () => {
+          const span = document.createElement('span');
+          span.textContent = 'Sphinx of black quartz, judge my vow; the five boxing wizards jump quickly.';
+          // A wrapped line would measure the column, whatever the font.
+          span.style.whiteSpace = 'nowrap';
+          document.querySelector('.markdown-body p').append(span);
+          return span.getBoundingClientRect().width;
+        };
+      </script></body>`));
+      return probeInChrome(html, dir, { afterLoad: true });
+    };
+    const ratio = width(hideMacFont()) / width();
+    assert.ok(Math.abs(ratio - 1) < 0.03, `${prefix} sets ${ratio.toFixed(3)} times as wide as ${macFont}`);
+  });
+
+  test(`${style} style's page numbers fall back to its bundled font without ${macFont} (#38)`, () => {
+    const dir = workspace();
+    // The text in another font, so the bundled one can only come from the page numbers on page 2 on.
+    writeFileSync(join(dir, 'two.md'), 'Text.\n\n'.repeat(80));
+    const r = run('-s', style, '--css', hideMacFont('.markdown-body { --md2pdf-font: "Times New Roman"; }'), join(dir, 'two.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    assert.ok(pageCount(join(dir, 'two.pdf')) >= 2);
+    const fonts = pdfFonts(join(dir, 'two.pdf'));
+    assert.ok(fonts.includes(faces[0]), `${faces[0]} not in ${fonts}`);
+  });
+}
+
+test('gothic style sets a drop cap only under a leading title, and a short paragraph holds it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const md = createRenderer({ hljs });
+    const doc = (body) => `<article class="markdown-body" style="width: 500px">${md.render(body)}</article>`;
+    writeFileSync(join(dir, 'cap.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('gothic')}</style></head>
+<body>${doc('# Title\n\nShort.\n\nThe next paragraph starts at the margin.')}${doc('No title.')}${doc('Text.\n\n# Later title\n\nUnder a later title.')}${doc('# Title\n\n`code` starts this one.')}${doc('# Title\n\n[`createRenderer`](https://example.com) builds it.')}${doc('# Title\n\n**`code`** first.')}${doc('# Title\n\n<kbd>Ctrl</kbd> + C copies.')}
+<script>
+  const [titled, untitled, later, coded, linked, bolded, keyed] = document.querySelectorAll('.markdown-body');
+  const font = (p) => getComputedStyle(p, '::first-letter').fontFamily;
+  const next = titled.querySelectorAll('p')[1];
+  const range = document.createRange();
+  range.selectNodeContents(next.firstChild);
+  window.probeOut = {
+    indent: range.getClientRects()[0].left - titled.getBoundingClientRect().left,
+    titled: font(titled.querySelector('p')),
+    untitled: font(untitled.querySelector('p')),
+    later: font(later.querySelectorAll('p')[1]),
+    coded: font(coded.querySelector('p')),
+    linked: font(linked.querySelector('p')),
+    bolded: font(bolded.querySelector('p')),
+    keyed: font(keyed.querySelector('p')),
+  };
+</script></body></html>`);
+    const cap = probeInChrome(join(dir, 'cap.html'), dir);
+    assert.match(cap.titled, /Grenze Gotisch/);
+    for (const start of ['coded', 'linked', 'bolded', 'keyed']) assert.doesNotMatch(cap[start], /Grenze Gotisch/, `a paragraph starting with ${start} code has a drop cap`);
+    assert.doesNotMatch(cap.untitled, /Grenze Gotisch/);
+    assert.doesNotMatch(cap.later, /Grenze Gotisch/);
+    assert.ok(Math.abs(cap.indent) < 1, `the paragraph after a short first one starts ${cap.indent}px from the margin`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('gothic style sets bold in a color of its own at the weight around it, never a faked bold', () => {
+  // IM Fell has no bold; Safari fakes one by drawing the letters three times, tripling the PDF's text.
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const md = createRenderer({ hljs });
+    writeFileSync(join(dir, 'bold.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('gothic')}</style></head>
+<body><article class="markdown-body">${md.render([
+      'Its **own** counsel, <b>kept</b>, [the **door**](https://example.com).',
+      '# A **bold** title', '## A **bold** section', '### A **bold** subsection', '#### A **bold** aside',
+      '| **Name** |\n|---|\n| x |',
+      '> [!note] Is it **done**?\n> Not yet.',
+    ].join('\n\n'))}</article>
+<script>
+  const look = (sel) => { const s = getComputedStyle(document.querySelector(sel)); return { weight: s.fontWeight, color: s.color }; };
+  window.probeOut = Object.fromEntries(Object.entries({
+    strong: 'p > strong', b: 'p > b', link: 'a strong', h1: 'h1 strong', h2: 'h2 strong', h3: 'h3 strong', h4: 'h4 strong', th: 'th strong',
+    title: '.markdown-alert-title strong',
+  }).map(([what, sel]) => [what, look(sel)]));
+</script></body></html>`);
+    const bold = probeInChrome(join(dir, 'bold.html'), dir);
+    const [oxblood, ink] = ['rgb(122, 31, 31)', 'rgb(28, 25, 22)'];
+    assert.deepEqual(bold.strong, { weight: '400', color: oxblood });
+    assert.deepEqual(bold.b, { weight: '400', color: oxblood });
+    assert.deepEqual(bold.h3, { weight: '600', color: oxblood });
+    // Inside text that's already oxblood or a callout's color, bold is set in the body text's color.
+    for (const what of ['h1', 'h2']) assert.deepEqual(bold[what], { weight: '600', color: ink }, what);
+    for (const what of ['h4', 'link', 'th', 'title']) assert.deepEqual(bold[what], { weight: '400', color: ink }, what);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('sandwake style prints with its bundled fonts', () => {
+  // One page, so it has no running header or folio, which are set in Space Mono too.
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# Title\n\nPlain, **bold**, *italic* and `code` text.\n\n## Section\n');
+    const r = run('-s', 'sandwake', join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    assert.equal(pageCount(join(dir, 'one.pdf')), 1);
+    const fonts = pdfFonts(join(dir, 'one.pdf'));
+    for (const face of ['Michroma-Regular', 'Spectral-Regular', 'Spectral-SemiBold', 'Spectral-Italic', 'SpaceMono-Regular', 'SpaceMono-Bold']) assert.ok(fonts.includes(face), `${face} not in ${fonts}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("sandwake style numbers only the document's own titles as books", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const html = createRenderer({ hljs }).render('# Title\n\n## One\n\n> # Quoted\n\n> [!note]\n> # In a callout\n\n# Book two\n');
+    writeFileSync(join(dir, 'books.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('sandwake')}</style></head>
+<body><article class="markdown-body">${html}</article>
+<script>
+  window.probeOut = [...document.querySelectorAll('h1')].map((h) => ({
+    text: h.textContent.trim(),
+    counts: getComputedStyle(h).counterIncrement,
+    sets: getComputedStyle(h).counterSet,
+    label: getComputedStyle(h, '::before').content,
+  }));
+</script></body></html>`);
+    const [title, quoted, callout, two] = probeInChrome(join(dir, 'books.html'), dir);
+    assert.match(title.counts, /md2pdf-book/);
+    assert.match(title.sets, /md2pdf-section 0/);
+    assert.equal(title.label, 'none', 'the first title has no book label');
+    for (const nested of [quoted, callout]) {
+      assert.equal(nested.counts, 'none', `${nested.text} counts as a book`);
+      assert.equal(nested.sets, 'none', `${nested.text} restarts the sections`);
+      assert.equal(nested.label, 'none', `${nested.text} has a book label`);
+    }
+    assert.match(two.counts, /md2pdf-book/);
+    assert.notEqual(two.label, 'none');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('sandwake style sets a drop cap only under a leading title, and a short paragraph holds it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const md = createRenderer({ hljs });
+    const doc = (body) => `<article class="markdown-body" style="width: 500px">${md.render(body)}</article>`;
+    writeFileSync(join(dir, 'cap.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('sandwake')}</style></head>
+<body>${doc('# Title\n\nShort.\n\nThe next paragraph starts at the margin.')}${doc('No title.')}${doc('Text.\n\n# Later title\n\nUnder a later title.')}${doc('# Title\n\n`code` starts this one.')}${doc('# Title\n\n[`createRenderer`](https://example.com) builds it.')}${doc('# Title\n\n**`code`** first.')}${doc('# Title\n\n<kbd>Ctrl</kbd> + C copies.')}
+<script>
+  const [titled, untitled, later, coded, linked, bolded, keyed] = document.querySelectorAll('.markdown-body');
+  const font = (p) => getComputedStyle(p, '::first-letter').fontFamily;
+  const next = titled.querySelectorAll('p')[1];
+  const range = document.createRange();
+  range.selectNodeContents(next.firstChild);
+  window.probeOut = {
+    indent: range.getClientRects()[0].left - titled.getBoundingClientRect().left,
+    titled: font(titled.querySelector('p')),
+    untitled: font(untitled.querySelector('p')),
+    later: font(later.querySelectorAll('p')[1]),
+    coded: font(coded.querySelector('p')),
+    linked: font(linked.querySelector('p')),
+    bolded: font(bolded.querySelector('p')),
+    keyed: font(keyed.querySelector('p')),
+  };
+</script></body></html>`);
+    const cap = probeInChrome(join(dir, 'cap.html'), dir);
+    assert.match(cap.titled, /Michroma/);
+    for (const start of ['coded', 'linked', 'bolded', 'keyed']) assert.doesNotMatch(cap[start], /Michroma/, `a paragraph starting with ${start} code has a drop cap`);
+    assert.doesNotMatch(cap.untitled, /Michroma/);
+    assert.doesNotMatch(cap.later, /Michroma/);
+    assert.ok(Math.abs(cap.indent) < 1, `the paragraph after a short first one starts ${cap.indent}px from the margin`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('elvish style prints with its bundled fonts', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# Title\n\nPlain, **bold**, *italic* and ***both*** text.\n\n## Section\n');
+    const r = run('-s', 'elvish', join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const fonts = pdfFonts(join(dir, 'one.pdf'));
+    for (const face of ['CormorantUnicase-SemiBold', 'CormorantGaramondLight-Medium', 'CormorantGaramondLight-MediumItalic', 'CormorantGaramondLight-Bold', 'CormorantGaramondLight-BoldItalic']) assert.ok(fonts.includes(face), `${face} not in ${fonts}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("elvish style sets a drop cap under the document's own # headings, and a short paragraph holds it", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const md = createRenderer({ hljs });
+    const doc = (body) => `<article class="markdown-body" style="width: 500px">${md.render(body)}</article>`;
+    writeFileSync(join(dir, 'cap.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('elvish')}</style></head>
+<body>${doc('# Title\n\nShort.\n\nThe next paragraph starts at the margin.')}${doc('No title.')}${doc('Text.\n\n# Later title\n\nUnder a later title.')}${doc('> # Quoted\n>\n> Under a quoted title.')}${doc('# Title\n\n[A link](https://example.com) starts this one.')}${doc('# Title\n\n`code` starts this one.')}${doc('# Title\n\n[`createRenderer`](https://example.com) builds it.')}${doc('# Title\n\n**`code`** first.')}${doc('# Title\n\n<kbd>Ctrl</kbd> + C copies.')}
+<script>
+  const [titled, untitled, later, quoted, linkfirst, coded, linked, bolded, keyed] = document.querySelectorAll('.markdown-body');
+  const font = (p) => getComputedStyle(p, '::first-letter').fontFamily;
+  const next = titled.querySelectorAll('p')[1];
+  const range = document.createRange();
+  range.selectNodeContents(next.firstChild);
+  window.probeOut = {
+    indent: range.getClientRects()[0].left - titled.getBoundingClientRect().left,
+    titled: font(titled.querySelector('p')),
+    untitled: font(untitled.querySelector('p')),
+    later: font(later.querySelectorAll('p')[1]),
+    quoted: font(quoted.querySelector('p')),
+    linkfirst: font(linkfirst.querySelector('p')),
+    coded: font(coded.querySelector('p')),
+    linked: font(linked.querySelector('p')),
+    bolded: font(bolded.querySelector('p')),
+    keyed: font(keyed.querySelector('p')),
+  };
+</script></body></html>`);
+    const cap = probeInChrome(join(dir, 'cap.html'), dir);
+    assert.match(cap.titled, /Cormorant Unicase/);
+    assert.match(cap.later, /Cormorant Unicase/);
+    for (const start of ['coded', 'linked', 'bolded', 'keyed']) assert.doesNotMatch(cap[start], /Cormorant Unicase/, `a paragraph starting with ${start} code has a drop cap`);
+    assert.doesNotMatch(cap.linkfirst, /Cormorant Unicase/, 'a paragraph starting with a link has a drop cap, with the underline under it');
+    assert.doesNotMatch(cap.untitled, /Cormorant Unicase/);
+    assert.doesNotMatch(cap.quoted, /Cormorant Unicase/, 'a paragraph under a # heading in a quote has a drop cap');
+    assert.ok(Math.abs(cap.indent) < 1, `the paragraph after a short first one starts ${cap.indent}px from the margin`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('cyberpunk style prints with its bundled fonts', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# Title\n\nPlain, **bold**, *italic*, ***both*** and `code` text.\n\n## Section\n');
+    const r = run('-s', 'cyberpunk', join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const fonts = pdfFonts(join(dir, 'one.pdf'));
+    for (const face of ['ChakraPetch-Regular', 'ChakraPetch-Bold', 'ChakraPetch-Italic', 'ChakraPetch-BoldItalic', 'JetBrainsMono-Regular', 'JetBrainsMono-Bold']) assert.ok(fonts.includes(face), `${face} not in ${fonts}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('newspaper style prints with its bundled fonts', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# Title\n\nDateline\n\n## Headline\n\nPlain, **bold**, *italic* and `code` text.\n');
+    const r = run('-s', 'newspaper', join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const fonts = pdfFonts(join(dir, 'one.pdf'));
+    for (const face of ['GrenzeGotisch-SemiBold', 'BodoniModa28pt-Black', 'OldStandardTT-Regular', 'OldStandardTT-Bold', 'OldStandardTT-Italic', 'CourierPrime-Regular']) assert.ok(fonts.includes(face), `${face} not in ${fonts}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('newspaper style makes an italic line under a headline its deck, and every ### a section head', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const html = createRenderer({ hljs }).render('# Paper\n\nVol. 1\n\n## Headline\n\n*The deck*\n\nStory.\n\n## Events\n\n### First\n\nText.\n\n### Second\n\n## Notes\n\n*Courier* has learned.\n');
+    writeFileSync(join(dir, 'deck.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('newspaper')}</style></head>
+<body><article class="markdown-body">${html}</article>
+<script>
+  const look = (el) => ({ size: parseFloat(getComputedStyle(el).fontSize), align: getComputedStyle(el).textAlign, transform: getComputedStyle(el).textTransform });
+  window.probeOut = {
+    deck: look(document.querySelector('.markdown-italic-line')),
+    story: look([...document.querySelectorAll('p')].find((p) => p.textContent === 'Story.')),
+    heads: [...document.querySelectorAll('h3')].map(look),
+    courier: look([...document.querySelectorAll('p')].find((p) => p.textContent.startsWith('Courier'))),
+  };
+</script></body></html>`);
+    const { deck, story, heads, courier } = probeInChrome(join(dir, 'deck.html'), dir);
+    assert.ok(deck.size > story.size, `the deck is ${deck.size}px, the story ${story.size}px`);
+    assert.equal(deck.align, 'center');
+    assert.deepEqual(heads[0], heads[1], 'a ### straight after a ## looks unlike the next ###');
+    assert.equal(heads[0].transform, 'uppercase');
+    assert.deepEqual(courier, story, 'a paragraph that only begins in italic became a deck');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('newspaper style keeps a quote and its attribution a pull quote, and a letter that ends in a signature plain text', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const html = createRenderer({ hljs }).render('> Pull quote.\n\n> Quoted.\n>\n> — The Treasurer\n\n> Dear editor,\n>\n> Thanks.\n>\n> — A reader\n\n> First.\n>\n> Second.\n\n> Quoted.\n> — The Treasurer\n\n> Quoted.  \n> — The Treasurer\n\nNoted.[^1]\n\n[^1]: A note.\n\n    > First.\n    >\n    > Second.\n');
+    writeFileSync(join(dir, 'quotes.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('newspaper')}</style></head>
+<body><article class="markdown-body">${html}</article>
+<script>
+  const look = (el) => { const s = getComputedStyle(el); return { size: parseFloat(s.fontSize), style: s.fontStyle, align: s.textAlign, transform: s.textTransform }; };
+  const quotes = [...document.querySelectorAll('.markdown-body > blockquote')];
+  // Where the attribution sits in its quote, and how tall the quote is.
+  const place = (quote) => { const el = quote.querySelector('.markdown-attribution'); const q = quote.getBoundingClientRect(); const r = el.getBoundingClientRect();
+    return { ...look(el), display: getComputedStyle(el).display, spacing: getComputedStyle(el).letterSpacing, top: r.top - q.top, height: r.height, quote: q.height }; };
+  window.probeOut = { quotes: quotes.map(look), attribution: look(quotes[1].lastElementChild), signature: look(quotes[2].lastElementChild),
+    places: [quotes[1], quotes[4], quotes[5]].map(place),
+    footnoteIndent: getComputedStyle(document.querySelector('.footnotes blockquote p + p')).textIndent };
+</script></body></html>`);
+    const { quotes: [pull, attributed, letter, plain, sameParagraph], attribution, signature, places: [apart, under, underBreak], footnoteIndent } = probeInChrome(join(dir, 'quotes.html'), dir);
+    assert.deepEqual(attributed, pull, 'a quote with an attribution is no longer a pull quote');
+    assert.deepEqual(letter, plain, "a letter that ends in a signature looks unlike one that doesn't");
+    assert.notDeepEqual(letter, pull);
+    assert.equal(attribution.style, 'normal');
+    assert.equal(attribution.transform, 'uppercase');
+    assert.equal(attribution.align, 'center');
+    assert.ok(attribution.size < pull.size, `the attribution is ${attribution.size}px, the quote ${pull.size}px`);
+    assert.equal(signature.transform, 'none', "a letter's signature is set as an attribution");
+    assert.deepEqual(sameParagraph, pull, 'a quote with an attribution on its last line is no longer a pull quote');
+    assert.equal(apart.transform, 'uppercase');
+    assert.deepEqual(under, apart, 'an attribution typed straight under the quote is set unlike one after a blank line');
+    assert.deepEqual(underBreak, apart, 'an attribution after a hard line break is set unlike one after a blank line');
+    assert.equal(footnoteIndent, '0px', "a quote's later paragraphs in a footnote are indented");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// A picture three and two-thirds times as tall as it is wide: taller than a Letter or an A4 page once it's
+// as wide as one of Newspaper's two columns.
+const TALL_PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="1100"><rect width="300" height="1100" fill="#345"/></svg>';
+
+test('newspaper style prints a picture taller than the page on one page, at Letter and A4 (#169)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'tall.svg'), TALL_PICTURE);
+    // The nameplate and the first line fill page one's columns too far for the picture, which starts
+    // page two. Left taller than the page, it runs on over a third page's text.
+    writeFileSync(join(dir, 'tall.md'), '# The Paper\n\nBefore the picture.\n\n![Tall](tall.svg)\n\nAfter the picture.\n');
+    for (const size of ['Letter', 'A4']) {
+      const r = run('-o', join(dir, `${size}.pdf`), '-s', 'newspaper', '-p', size, join(dir, 'tall.md'));
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(pageCount(join(dir, `${size}.pdf`)), 2, size);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("newspaper style scales a tall picture to the printed page's height, and keeps its shape (#169)", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'tall.svg'), TALL_PICTURE);
+    writeFileSync(join(dir, 'tall.md'), '![Tall](tall.svg)\n\n> [!NOTE]\n> ![Tall](tall.svg)\n\n- ![Tall](tall.svg)\n\n> ![Tall](tall.svg)\n\n![[tall.svg|300]]\n\n![Short](images/bar.png)\n');
+    mkdirSync(join(dir, 'images'));
+    copyFileSync(join(FIXTURES, 'images', 'bar.png'), join(dir, 'images', 'bar.png'));
+    const r = run('--html', '-s', 'newspaper', join(dir, 'tall.md'));
+    assert.equal(r.status, 0, r.stderr);
+    // With the print rules on, the window stands in for the printed page: 100vh is the window's height
+    // here and the height of the page's text area in print.
+    writeFileSync(join(dir, 'tall.html'), readFileSync(join(dir, 'tall.html'), 'utf8').replace('</body>', `<script>
+  window.probeOut = () => {
+    const screen = [...document.images].map((img) => img.getBoundingClientRect().height);
+    const turnOn = (rules) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSMediaRule && rule.media.mediaText === 'print') rule.media.mediaText = 'all';
+        if (rule.cssRules) turnOn(rule.cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) turnOn(sheet.cssRules);
+    return {
+      page: innerHeight,
+      columns: getComputedStyle(document.querySelector('.markdown-body')).columnCount,
+      images: [...document.images].map((img, i) => {
+        const box = img.getBoundingClientRect();
+        return { in: img.closest('.markdown-alert, li, blockquote')?.tagName.toLowerCase() ?? 'p', alt: img.alt, width: box.width, height: box.height, screen: screen[i], fit: getComputedStyle(img).objectFit };
+      }),
+    };
+  };
+</script></body>`));
+    const out = probeInChrome(join(dir, 'tall.html'), dir, { afterLoad: true });
+    assert.equal(out.columns, '2', 'the print rules are on');
+    assert.deepEqual(out.images.map((img) => `${img.in} ${img.alt}`), ['p Tall', 'div Tall', 'li Tall', 'blockquote Tall', 'p tall.svg', 'p Short']);
+    for (const img of out.images.slice(0, 4)) {
+      assert.ok(img.screen > out.page, `${img.in}: the picture is ${img.screen}px tall on screen, taller than the ${out.page}px window`);
+      assert.ok(img.height < out.page, `${img.in}: the picture prints ${img.height}px tall on a ${out.page}px page`);
+      assert.ok(img.height > out.page * 0.9, `${img.in}: the picture prints ${img.height}px tall, well short of the ${out.page}px page`);
+      assert.ok(Math.abs(img.height / img.width - 1100 / 300) < 0.01, `${img.in}: the picture prints ${img.width} by ${img.height}px, out of shape`);
+    }
+    // A picture given a width keeps it, so its box is too short for its shape; the picture is drawn
+    // whole inside the box, not stretched to it.
+    const sized = out.images[4];
+    assert.equal(sized.width, 300);
+    assert.ok(sized.height < out.page, `a picture given a width prints ${sized.height}px tall on a ${out.page}px page`);
+    assert.equal(sized.fit, 'contain');
+    const short = out.images[5];
+    assert.ok(short.height < out.page / 2 && short.height > 0, `a short picture is ${short.height}px tall`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("cyberpunk style numbers only the document's own ## sections", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const html = createRenderer({ hljs }).render('# Title\n\n## One\n\n> ## Quoted\n\n> [!note]\n> ## In a callout\n\n## Two\n');
+    writeFileSync(join(dir, 'sections.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('cyberpunk')}</style></head>
+<body><article class="markdown-body">${html}</article>
+<script>
+  window.probeOut = [...document.querySelectorAll('h2')].map((h) => ({
+    text: h.textContent.trim(),
+    counts: getComputedStyle(h).counterIncrement,
+    label: getComputedStyle(h, '::before').content,
+  }));
+</script></body></html>`);
+    const [one, quoted, callout, two] = probeInChrome(join(dir, 'sections.html'), dir);
+    for (const section of [one, two]) {
+      assert.match(section.counts, /md2pdf-section/, `${section.text} isn't counted`);
+      assert.match(section.label, /counter\(md2pdf-section/, `${section.text} has no number`);
+    }
+    for (const nested of [quoted, callout]) {
+      assert.equal(nested.counts, 'none', `${nested.text} counts as a section`);
+      assert.equal(nested.label, 'none', `${nested.text} has a section number`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('fiendish style prints with its bundled fonts', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# Title\n\nPreamble.\n\n## Clause\n\n##### Note\n\nPlain, **bold**, *italic* and `code` text.\n');
+    const r = run('-s', 'fiendish', join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const fonts = pdfFonts(join(dir, 'one.pdf'));
+    for (const face of ['Cinzel-Bold', 'Cinzel-Regular', 'LibreCaslonText-Regular', 'LibreCaslonText-Bold', 'LibreCaslonText-Italic', 'CourierPrime-Regular']) assert.ok(fonts.includes(face), `${face} not in ${fonts}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("fiendish style numbers the document's own ## clauses, starting again under each #", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const html = createRenderer({ hljs }).render('# Pact\n\n## One\n\n> ## Quoted\n\n> [!note]\n> ## In a callout\n\n## Two\n\n# Addendum\n\n## Three\n');
+    writeFileSync(join(dir, 'clauses.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('fiendish')}</style></head>
+<body><article class="markdown-body">${html}</article>
+<script>
+  // Where each heading's own text starts, from its box's left edge: after its clause number, if it has one.
+  window.probeOut = () => Object.fromEntries([...document.querySelectorAll('h2')].map((h) => {
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    return [h.textContent.trim(), range.getClientRects()[0].left - h.getBoundingClientRect().left - parseFloat(getComputedStyle(h).paddingLeft)];
+  }));
+</script></body></html>`);
+    const at = probeInChrome(join(dir, 'clauses.html'), dir, { afterLoad: true });
+    assert.ok(at.One > 20, `Clause I. takes no room: ${JSON.stringify(at)}`);
+    assert.ok(at.Two > at.One + 2, `the second clause isn't II: ${JSON.stringify(at)}`);
+    // The addendum starts the clauses again, at I.
+    assert.ok(Math.abs(at.Three - at.One) < 0.5, `the addendum's first clause isn't I: ${JSON.stringify(at)}`);
+    for (const nested of ['Quoted', 'In a callout']) assert.ok(at[nested] < 1, `${nested} is numbered: ${JSON.stringify(at)}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('fiendish style sets emphasis in the italic preamble upright, so it shows (#180)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const html = createRenderer({ hljs }).render('# Brewing better coffee\n\nA few numbers worth *writing down*.\n\nLater, *stressed*.\n');
+    writeFileSync(join(dir, 'preamble.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('fiendish')}</style></head>
+<body><article class="markdown-body">${html}</article>
+<script>
+  window.probeOut = () => [...document.querySelectorAll('p')].map((p) => [getComputedStyle(p).fontStyle, getComputedStyle(p.querySelector('em')).fontStyle]);
+</script></body></html>`);
+    const [preamble, later] = probeInChrome(join(dir, 'preamble.html'), dir, { afterLoad: true });
+    assert.deepEqual(preamble, ['italic', 'normal'], 'emphasis in the preamble is as italic as its paragraph');
+    assert.deepEqual(later, ['normal', 'italic'], 'emphasis in a later paragraph is not italic');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
