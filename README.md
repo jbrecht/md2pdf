@@ -241,6 +241,8 @@ npm run demo  # the embedding demo, at http://localhost:3900/demo/
 
 Set `CHROME_PATH` to use a specific browser binary.
 
+A Chrome launch sometimes aborts during the run, unable to load its framework. The tests run such a launch once more, and the run ends by naming the tests it happened in.
+
 # License
 
 [MIT](LICENSE) © 2026 Threepenny Labs LLC
