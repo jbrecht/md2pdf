@@ -229,6 +229,32 @@ test('$ math renders beside emphasis, parentheses and ? ! : (#99)', async () => 
   for (const src of ['a$x$', '$x$b', 'US$5 and US$10', '$HOME/$USER']) assert.equal(formulas(src), 0, src);
 });
 
+test("GitHub's ```math blocks and inline $`…`$ render as formulas (#17)", async () => {
+  const { default: katex } = await import('katex');
+  const md = createRenderer({ hljs, math: { katex } });
+  const tex = (src) => [...md.render(src).matchAll(/<(eqn?)>[^]*?x-tex">([^<]*)</g)].map((m) => `${m[1]} ${m[2]}`);
+  assert.deepEqual(tex('```math\n\\frac{a}{b}\n```'), ['eqn \\frac{a}{b}']);
+  assert.match(md.render('```math\nx\n```'), /^<section><eqn><span class="katex-display">/);
+  // In a list and a quote, and with more words after math in the info string.
+  assert.deepEqual(tex('- ```math\n  x^2\n  ```\n\n> ```math\n> y\n> ```\n\n```math label\nz\n```'), ['eqn x^2', 'eqn y', 'eqn z']);
+  // Another language stays code.
+  assert.match(md.render('```mathematica\nx\n```'), /<pre><code class="hljs language-mathematica">/);
+  assert.deepEqual(tex('Inline $`\\sqrt{2}`$ here.'), ['eq \\sqrt{2}']);
+  // As a code span: a longer run of backticks may hold a backtick, one space each side is dropped, and a line
+  // break is a space.
+  assert.deepEqual(tex('Two $``a`b``$ and $` x `$, $`a\nb`$.'), ['eq a`b', 'eq x', 'eq a b']);
+  // Unclosed, or a code span not followed by $, it isn't one; $ formulas after it still are.
+  assert.deepEqual(tex('Open $`x and $y$ here.'), ['eq y']);
+  assert.deepEqual(tex('$`x` and'), []);
+  assert.deepEqual(tex('a `$x$` code'), []);
+  // A code span holding $`x`$ stays code.
+  assert.match(md.render('`` $`x`$ ``'), /<code>\$`x`\$<\/code>/);
+  // Without math, both stay as they were.
+  const plain = createRenderer({ hljs });
+  assert.match(plain.render('```math\nx\n```'), /<pre><code class="hljs language-math">x<\/code><\/pre>/);
+  assert.match(plain.render('$`x`$'), /<p>\$<code>x<\/code>\$<\/p>/);
+});
+
 test('starred environments render as displayed formulas (#94)', async () => {
   const { default: katex } = await import('katex');
   const md = createRenderer({ hljs, math: { katex } });
@@ -768,7 +794,10 @@ test('math parses as markdown-it-texmath did', async () => {
   // In 32-bit arithmetic, since a double product loses its low bits and the draw then repeats, and from the
   // high bits, which cycle slowest.
   const random = (n) => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % n;
-  const docs = [readFileSync(join(FIXTURES, 'sample.md'), 'utf8'), '> $$\n> a\n> $$', '$$x$$ (1)\n\n\\[y\\] (2)', 'x$$y$$ and 1$$2$$3',
+  // The sample without GitHub's $`…`$ and ```math (#17), which texmath didn't take, so the rest of it is compared.
+  const sample = readFileSync(join(FIXTURES, 'sample.md'), 'utf8').replace(/ as does GitHub's \$`[^`]*`\$,/, '').replace(/```math\n[^`]*```\n/, '');
+  assert.ok(!sample.includes('$`') && !sample.includes('```math'));
+  const docs = [sample, '> $$\n> a\n> $$', '$$x$$ (1)\n\n\\[y\\] (2)', 'x$$y$$ and 1$$2$$3',
     '$$\n1. a$$$$\nb$$', '\\begin{a}x\\end{a} (1)', '\\[x\\]\n (1)'];
   for (let i = 0; i < 20000; i++) docs.push(Array.from({ length: 1 + random(30) }, () => pieces[random(pieces.length)]).join(''));
   // The same tokens, except where texmath let a displayed formula that started in a quote run on past it.
@@ -808,8 +837,13 @@ test('math parses as markdown-it-texmath did', async () => {
       tokens.some((t) => (t.type === 'math_inline' && t.markup === '$' && /(^|[^\\])\$/.test(t.content)) || (t.children && holds(t.children)));
     return holds(old.parse(doc, {}));
   };
+  // Or where it holds GitHub's $`…`$ (#17).
+  const backtickDollar = (doc) => {
+    const holds = (tokens) => tokens.some((t) => (t.type === 'math_inline' && t.markup === '$`') || (t.children && holds(t.children)));
+    return holds(now.parse(doc, {}));
+  };
   const differ = docs.filter((doc) => JSON.stringify(shape(old.parse(doc, {}))) !== JSON.stringify(shape(now.parse(doc, {}))));
-  assert.deepEqual(differ.filter((doc) => !formulaInQuote(doc) && !numberBelow(doc) && !textDropped(doc) && !dollarInside(doc)), []);
+  assert.deepEqual(differ.filter((doc) => !formulaInQuote(doc) && !numberBelow(doc) && !textDropped(doc) && !dollarInside(doc) && !backtickDollar(doc)), []);
   assert.ok(docs.length - differ.length > 19000, `${differ.length} of ${docs.length} differ`);
 });
 

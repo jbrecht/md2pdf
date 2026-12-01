@@ -29,7 +29,7 @@ def fib(n: int) -> int:
 
 ## Math
 
-Inline math such as $e^{i\pi} + 1 = 0$ and \(\sum_{k=1}^{n} k = \frac{n(n+1)}{2}\) sits in the line, while prices like $5 and $10 stay text.
+Inline math such as $e^{i\pi} + 1 = 0$ and \(\sum_{k=1}^{n} k = \frac{n(n+1)}{2}\) sits in the line, as does GitHub's $`\sqrt{2} \approx 1.414`$, while prices like $5 and $10 stay text.
 
 $$
 \int_{-\infty}^{\infty} e^{-x^2} \, dx = \sqrt{\pi}
@@ -45,6 +45,10 @@ $$f(x) = \sum_{n=0}^{\infty} \frac{f^{(n)}(a)}{n!} (x - a)^n$$ (1)
 \nabla \cdot \mathbf{E} &= \frac{\rho}{\varepsilon_0} \\
 \nabla \times \mathbf{B} &= \mu_0 \mathbf{J} + \mu_0 \varepsilon_0 \frac{\partial \mathbf{E}}{\partial t}
 \end{aligned}
+
+```math
+\frac{d}{dx} \int_{a}^{x} f(t) \, dt = f(x)
+```
 
 ## Diagram
 

@@ -12,8 +12,12 @@ test('the CLI renders math with KaTeX and embeds its fonts', () => {
   const r = run('--html', join(dir, 'sample.md'));
   assert.equal(r.status, 0, r.stderr);
   const html = readFileSync(join(dir, 'sample.html'), 'utf8');
-  assert.equal(html.match(/<span class="katex">/g)?.length, 6);
+  assert.equal(html.match(/<span class="katex">/g)?.length, 8);
   assert.doesNotMatch(html, /katex-error/);
+  // GitHub's $`…`$ and ```math block (#17).
+  assert.match(html, /<eq><span class="katex">(?:(?!<\/eq>)[^])*?<annotation encoding="application\/x-tex">\\sqrt\{2\} \\approx 1\.414<\/annotation>/);
+  assert.match(html, /<section><eqn><span class="katex-display">(?:(?!<\/eqn>)[^])*?<annotation encoding="application\/x-tex">\\frac\{d\}\{dx\} \\int/);
+  assert.doesNotMatch(html, /language-math/);
   assert.match(html, /prices like \$5 and \$10 stay text/);
   assert.match(html, /font-family:KaTeX_Main;[^}]*src:url\("file:\/\/\/[^)]*\/katex\/dist\/fonts\/KaTeX_Main-/);
   assert.match(html, /section\.eqno > span \{ width: 3em; text-align: right; \}/);
