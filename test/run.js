@@ -161,7 +161,7 @@ function computedSpacing(htmlFile, dir) {
   return probeInChrome(probed, dir);
 }
 
-const STYLE_NAMES = ['github', 'classic', 'academic', 'modern', 'report', 'resume', 'worksheet', 'gothic', 'sandwake', 'elvish', 'cyberpunk'];
+const STYLE_NAMES = ['github', 'classic', 'academic', 'modern', 'report', 'resume', 'worksheet', 'gothic', 'sandwake', 'elvish', 'cyberpunk', 'newspaper'];
 
 // The CSS a page loads to show a style on screen, without its print rules.
 const screenCss = (style) =>
@@ -1845,7 +1845,9 @@ The paragraph after.
 >
 > </details>
 
-> A quote that ends with a paragraph.
+> A quote that ends with a paragraph:
+>
+> The last paragraph.
 
 > [!NOTE]
 > A callout that ends with a section:
@@ -1871,7 +1873,9 @@ The paragraph after.
 >
 > </details>
 
-> A quote that ends with a paragraph.
+> A quote that ends with a paragraph:
+>
+> The last paragraph.
 
 > [!NOTE]
 > - An item.
@@ -2583,6 +2587,46 @@ test('cyberpunk style prints with its bundled fonts', () => {
   }
 });
 
+test('newspaper style prints with its bundled fonts', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# Title\n\nDateline\n\n## Headline\n\nPlain, **bold**, *italic* and `code` text.\n');
+    const r = run('-s', 'newspaper', join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const fonts = pdfFonts(join(dir, 'one.pdf'));
+    for (const face of ['GrenzeGotisch-SemiBold', 'BodoniModa28pt-Black', 'OldStandardTT-Regular', 'OldStandardTT-Bold', 'OldStandardTT-Italic', 'CourierPrime-Regular']) assert.ok(fonts.includes(face), `${face} not in ${fonts}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('newspaper style makes an italic line under a headline its deck, and every ### a section head', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const html = createRenderer({ hljs }).render('# Paper\n\nVol. 1\n\n## Headline\n\n*The deck*\n\nStory.\n\n## Events\n\n### First\n\nText.\n\n### Second\n\n## Notes\n\n*Courier* has learned.\n');
+    writeFileSync(join(dir, 'deck.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('newspaper')}</style></head>
+<body><article class="markdown-body">${html}</article>
+<script>
+  const look = (el) => ({ size: parseFloat(getComputedStyle(el).fontSize), align: getComputedStyle(el).textAlign, transform: getComputedStyle(el).textTransform });
+  window.probeOut = {
+    deck: look(document.querySelector('.markdown-italic-line')),
+    story: look([...document.querySelectorAll('p')].find((p) => p.textContent === 'Story.')),
+    heads: [...document.querySelectorAll('h3')].map(look),
+    courier: look([...document.querySelectorAll('p')].find((p) => p.textContent.startsWith('Courier'))),
+  };
+</script></body></html>`);
+    const { deck, story, heads, courier } = probeInChrome(join(dir, 'deck.html'), dir);
+    assert.ok(deck.size > story.size, `the deck is ${deck.size}px, the story ${story.size}px`);
+    assert.equal(deck.align, 'center');
+    assert.deepEqual(heads[0], heads[1], 'a ### straight after a ## looks unlike the next ###');
+    assert.equal(heads[0].transform, 'uppercase');
+    assert.deepEqual(courier, story, 'a paragraph that only begins in italic became a deck');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("cyberpunk style numbers only the document's own ## sections", () => {
   const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
   try {
@@ -2630,6 +2674,7 @@ for (const [style, marker] of [
   ['sandwake', /md2pdf Michroma/],
   ['elvish', /md2pdf Cormorant Unicase/],
   ['cyberpunk', /md2pdf Chakra Petch/],
+  ['newspaper', /md2pdf Bodoni Moda/],
 ]) {
   test(`${style} style renders with its own stylesheet`, () => {
     const dir = workspace();
@@ -3312,6 +3357,15 @@ test('task lists render as before', () => {
   assert.equal(render('- [x] ref\n\n[x]: https://example.com'),
     '<ul class="contains-task-list">\n<li class="task-list-item"><label><input class="task-list-item-checkbox" checked="" disabled="" ' +
     'type="checkbox"><a href="https://example.com">x</a> ref</label></li>\n</ul>\n');
+});
+
+test('a paragraph that is italic from start to end is marked as an italic line', () => {
+  const md = createRenderer({ hljs });
+  assert.equal(md.render('*Third disappearance since August*'), '<p class="markdown-italic-line"><em>Third disappearance since August</em></p>\n');
+  assert.equal(md.render('*With **bold** inside*'), '<p class="markdown-italic-line"><em>With <strong>bold</strong> inside</em></p>\n');
+  for (const src of ['*Courier* has learned', 'Plain then *italic*', '*One* and *two*', '*x*\n*y*', '**Bold only**']) {
+    assert.doesNotMatch(md.render(src), /markdown-italic-line/, src);
+  }
 });
 
 test('another markdown-it on the page can\'t change md2pdf\'s task lists', async () => {
