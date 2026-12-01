@@ -207,6 +207,11 @@
   hyphens: manual;
 }
 
+/* Emphasis in italic is set upright, or it wouldn't show. */
+.markdown-body > h1:first-of-type + p em {
+  font-style: normal;
+}
+
 /* A later # is an addendum, numbered, between a heavy rule and a thin one. */
 .markdown-body > h1 ~ h1 {
   counter-increment: fiendish-addendum;

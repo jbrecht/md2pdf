@@ -3396,6 +3396,23 @@ test("fiendish style numbers the document's own ## clauses, starting again under
   }
 });
 
+test('fiendish style sets emphasis in the italic preamble upright, so it shows (#180)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const html = createRenderer({ hljs }).render('# Brewing better coffee\n\nA few numbers worth *writing down*.\n\nLater, *stressed*.\n');
+    writeFileSync(join(dir, 'preamble.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('fiendish')}</style></head>
+<body><article class="markdown-body">${html}</article>
+<script>
+  window.probeOut = () => [...document.querySelectorAll('p')].map((p) => [getComputedStyle(p).fontStyle, getComputedStyle(p.querySelector('em')).fontStyle]);
+</script></body></html>`);
+    const [preamble, later] = probeInChrome(join(dir, 'preamble.html'), dir, { afterLoad: true });
+    assert.deepEqual(preamble, ['italic', 'normal'], 'emphasis in the preamble is as italic as its paragraph');
+    assert.deepEqual(later, ['normal', 'italic'], 'emphasis in a later paragraph is not italic');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('classic style renders with its own stylesheet', () => {
   const dir = workspace();
   const r = run('-s', 'classic', '--html', join(dir, 'sample.md'));
