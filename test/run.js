@@ -1870,6 +1870,28 @@ test('no style lets a page break between the footnotes line and the first footno
   }
 });
 
+test('a page-break div starts a new page in every style, at Letter and A4, and one that ends a Newspaper document adds no blank page (#168)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const div = '<div class="page-break"></div>';
+    // Text follows the first break and a heading the second: Newspaper runs a heading across its columns.
+    const parts = `# Title\n\nFirst part.\n\n${div}\n\nSecond part.\n\n${div}\n\n## Third part\n\nIts text.\n`;
+    writeFileSync(join(dir, 'parts.md'), parts);
+    writeFileSync(join(dir, 'ends.md'), `${parts}\n${div}\n`);
+    const pages = (style, size, name) => {
+      const r = run('-s', style, '-p', size, '-o', join(dir, 'out.pdf'), join(dir, name));
+      assert.equal(r.status, 0, r.stderr);
+      return pageCount(join(dir, 'out.pdf'));
+    };
+    for (const style of STYLE_NAMES) {
+      for (const size of ['Letter', 'A4']) assert.equal(pages(style, size, 'parts.md'), 3, `${style} at ${size}`);
+    }
+    assert.equal(pages('newspaper', 'Letter', 'ends.md'), 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('no style hyphenates inside a link, code or a table, and a long address or command still breaks at the margin (#149, #154)', () => {
   // A hyphen printed inside an address or a command gets typed by whoever copies it from the paper.
   const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));

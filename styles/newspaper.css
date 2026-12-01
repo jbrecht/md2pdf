@@ -781,6 +781,12 @@
   .markdown-body > :has(table) {
     column-span: all;
   }
+  /* Chrome ignores break-after: page on a block that spans the columns, and on one inside them, but
+     not break-before: page on one that spans them. A break at the very end adds no blank page. */
+  .markdown-body > .page-break:not(:last-child) {
+    break-before: page;
+    break-after: auto;
+  }
   /* Chrome ignores break-after: avoid on a headline that spans the columns, and can leave it alone at
      the foot of a page. Each headline and deck keeps room for three lines of its story below its own
      gap and gives that room back with a negative margin, so one that would end a page moves to the
