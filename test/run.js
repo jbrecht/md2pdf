@@ -974,7 +974,9 @@ test('(c), (r) and (tm) print as typed; dashes, ellipses and quotes are set as b
     'https://example.com/a--b...c stays, `a -- b...` stays, [a -- b...](https://example.com/--)',
     'line one --\n-- line two...\n...and three',
   ]) {
-    assert.equal(render(text), theirs.render(text), text);
+    // Without the marks md2pdf adds to a long address (#150).
+    const unmarked = render(text).replace(/ class="markdown-address"/g, '');
+    assert.equal(unmarked, theirs.render(text), text);
   }
   assert.equal(render('a -- b... +-1'), '<p>a – b… ±1</p>\n');
 });
@@ -1837,6 +1839,145 @@ Run \`${command}\` today.
       for (const what of ['address', 'command']) {
         assert.ok(out[what].overrun <= 0.5, `${style}: the long ${what} runs ${out[what].overrun.toFixed(1)}px past the margin`);
         assert.ok(out[what].lines > 1, `${style}: the long ${what} didn't need to break, so the margin went untested`);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a long address breaks anywhere only in justified text, where it starts on the line it falls on (#150)', () => {
+  // Unhyphenated (#149), an address that drops whole to the next line leaves wide gaps in a justified line.
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  const at = (place) => `https://www.stmarksparish.example.org/${place}`;
+  const address = at('spring-rummage-sale-tickets');
+  try {
+    const doc = createRenderer({ hljs }).render(`# Parish News
+
+Dateline with ${at('dateline')}
+
+## A headline with ${at('headline')}
+
+*A deck with ${at('deck')}*
+
+${at('first')} opens a story, on its first line.
+
+Bring your tickets to the hall before the doors open, as sales close at noon. Buy them at ${address} or see [page two](#two), [page three](#three) and [the notices](#notices) for the times.
+
+- An item with ${at('item')} in it.
+  - A nested item with ${at('nested')} in it.
+
+1. A loose item with ${at('loose')} in it.
+
+2. Another loose item.
+
+> A pull quote with ${at('pull-quote')} in it.
+
+> A letter with ${at('letter')} in it.
+>
+> - A list in a letter with ${at('letter-list')} in it.
+
+> [!NOTE]
+> A callout with ${at('callout')} in it.
+
+#### A heading with ${at('heading')}
+
+Text with a note.[^1]
+
+[^1]: A note with ${at('note')} in it.
+`);
+    for (const style of STYLE_NAMES) {
+      writeFileSync(join(dir, 'addresses.html'), `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>${screenCss(style)}</style></head>
+<body><article class="markdown-body">${doc}</article>
+<script>
+  window.probeOut = () => {
+    const out = { problems: [], justified: 0, widths: 0, sameLine: 0 };
+    const addresses = [...document.querySelectorAll('a.markdown-address')];
+    if (addresses.length !== 14) out.problems.push(addresses.length + ' addresses marked');
+    for (const a of addresses) {
+      const block = a.closest('p, li, h1, h2, h3, h4, h5, h6');
+      const justified = getComputedStyle(block).textAlign === 'justify';
+      const breaks = getComputedStyle(a).wordBreak === 'break-all';
+      if (justified !== breaks) out.problems.push(a.href.split('/').pop() + (breaks ? ' breaks anywhere in text aligned ' + getComputedStyle(block).textAlign : " doesn't break in justified text"));
+      if (justified) out.justified++;
+    }
+    const link = document.querySelector('a[href="${address}"]');
+    const p = link.closest('p');
+    // An address prints alike on a story's first line, which Newspaper sets in small capitals, as elsewhere.
+    const startWidth = (a) => {
+      const range = document.createRange();
+      range.setStart(a.firstChild, 0);
+      range.setEnd(a.firstChild, 15);
+      return [...range.getClientRects()].reduce((sum, r) => sum + r.width, 0);
+    };
+    const opening = startWidth(document.querySelector('a[href$="/first"]'));
+    const elsewhere = startWidth(link);
+    if (Math.abs(opening - elsewhere) > 0.5) out.problems.push('the address on a first line is ' + opening.toFixed(1) + 'px wide at its start, elsewhere ' + elsewhere.toFixed(1) + 'px');
+    if (getComputedStyle(p).textAlign !== 'justify') return out;
+    // Each character of el's text with its box.
+    const chars = (el) => {
+      const list = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let node; (node = walker.nextNode());) {
+        for (let i = 0; i < node.data.length; i++) {
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          const rect = range.getClientRects()[0];
+          if (rect) list.push({ ch: node.data[i], top: rect.top, right: rect.right });
+        }
+      }
+      return list;
+    };
+    const lines = (list) => list.slice(1).reduce((acc, c, i) => {
+      if (c.top > list[i].top + 1) acc.push([]);
+      acc.at(-1).push(c);
+      return acc;
+    }, [[list[0]]]);
+    const measure = (text) => {
+      const span = document.createElement('span');
+      span.style.whiteSpace = 'pre';
+      span.textContent = text;
+      p.append(span);
+      const width = span.getBoundingClientRect().width;
+      span.remove();
+      return width;
+    };
+    const space = measure('x x') - measure('xx');
+    const before = link.previousSibling;
+    const first = document.createRange();
+    first.setStart(link.firstChild, 0);
+    first.setEnd(link.firstChild, 1);
+    for (let width = 180; width <= 560; width += 4) {
+      p.style.width = width + 'px';
+      out.widths++;
+      const right = p.getBoundingClientRect().right;
+      const range = document.createRange();
+      range.setStart(before, before.data.length - 3);
+      range.setEnd(before, before.data.length - 1);
+      const word = range.getBoundingClientRect();
+      const pieces = lines(chars(link));
+      if (pieces[0][0].top <= word.top + 1) out.sameLine++;
+      // It may start on the next line only when not even its first character would fit after "at".
+      else if (word.right + space + first.getBoundingClientRect().width <= right - 0.5) out.problems.push(width + 'px: the address drops to the next line with room for its start');
+      if (Math.max(...pieces.flat().map((c) => c.right)) > right + 0.5) out.problems.push(width + 'px: the address runs past the margin');
+      // A link with words for text breaks only between them.
+      for (const words of p.querySelectorAll('a:not(.markdown-address)')) {
+        const list = chars(words);
+        list.forEach((c, i) => {
+          if (i && c.top > list[i - 1].top + 1 && list[i - 1].ch !== ' ' && c.ch !== ' ') out.problems.push(width + 'px: "' + words.textContent + '" breaks mid-word');
+        });
+      }
+    }
+    return out;
+  };
+</script></body></html>`);
+      const out = probeInChrome(join(dir, 'addresses.html'), dir, { afterLoad: true });
+      assert.deepEqual(out.problems, [], style);
+      if (['classic', 'academic', 'gothic', 'sandwake', 'newspaper'].includes(style)) {
+        assert.ok(out.justified >= 3, `${style}: only ${out.justified} addresses in justified text`);
+        // Most widths leave room after "at" for the address's start, so it starts there.
+        assert.ok(out.sameLine > out.widths / 2, `${style}: the address started on the line it falls on at only ${out.sameLine} of ${out.widths} widths`);
       }
     }
   } finally {
@@ -3470,6 +3611,36 @@ test('a paragraph that is italic from start to end is marked as an italic line',
   assert.equal(md.render('*With **bold** inside*'), '<p class="markdown-italic-line"><em>With <strong>bold</strong> inside</em></p>\n');
   for (const src of ['*Courier* has learned', 'Plain then *italic*', '*One* and *two*', '*x*\n*y*', '**Bold only**']) {
     assert.doesNotMatch(md.render(src), /markdown-italic-line/, src);
+  }
+});
+
+test('a link longer than 12 characters whose text is its own address is marked (#150)', () => {
+  const marked = (href, text) => `<a href="${href}" class="markdown-address">${text}</a>`;
+  for (const md of [createRenderer({ hljs }), createRenderer({ hljs, html: false }), createRenderer({ hljs, idPrefix: 'x-' })]) {
+    assert.equal(md.render('See https://example.org/tickets/150 today.'), `<p>See ${marked('https://example.org/tickets/150', 'https://example.org/tickets/150')} today.</p>\n`);
+    assert.equal(md.render('Write to <volunteers@stmarks.org>.'), `<p>Write to ${marked('mailto:volunteers@stmarks.org', 'volunteers@stmarks.org')}.</p>\n`);
+    assert.equal(md.render('[www.stmarks.org/fair](https://www.stmarks.org/fair/)'), `<p>${marked('https://www.stmarks.org/fair/', 'www.stmarks.org/fair')}</p>\n`);
+    assert.equal(md.render('[tickets&more@stmarks.org](mailto:tickets&more@stmarks.org)'),
+      `<p>${marked('mailto:tickets&amp;more@stmarks.org', 'tickets&amp;more@stmarks.org')}</p>\n`);
+    // One of exactly 13 characters.
+    assert.match(md.render('<info@stmk.org>'), /class="markdown-address"/);
+    // An address after a table is marked, though one in it isn't.
+    assert.equal(md.render('| a |\n| - |\n| https://example.org/tickets/150 |\n\nhttps://example.org/tickets/151').match(/markdown-address/g)?.length, 1);
+    for (const src of [
+      '[page two](#two)',
+      '[the rummage sale tickets](https://example.org/rummage-sale-tickets)',
+      '[`https://example.org/code`](https://example.org/code)',
+      '[https://*example*.org/tickets](https://example.org/tickets)',
+      // A link within the document, whatever its text.
+      '[#a-long-heading-name](#a-long-heading-name)',
+      // Short addresses stay whole: 9 and 12 characters.
+      '[md2pdf.me](https://md2pdf.me)',
+      '<info@stm.org>',
+      // Tables break addresses at slashes and dots themselves.
+      '| Tickets |\n| - |\n| https://example.org/tickets/150 |',
+    ]) {
+      assert.doesNotMatch(md.render(src), /markdown-address/, src);
+    }
   }
 });
 

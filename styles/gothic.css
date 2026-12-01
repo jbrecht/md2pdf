@@ -64,6 +64,8 @@
   color: var(--md2pdf-text);
   /* A long web address wraps at the margin instead of making Chrome shrink the page to fit it. */
   overflow-wrap: break-word;
+  /* Whether a long address may break anywhere, set beside each text-align: only in justified text. */
+  --md2pdf-address-break: normal;
   font-kerning: normal;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -72,6 +74,7 @@
 .markdown-body p,
 .markdown-body li {
   text-align: justify;
+  --md2pdf-address-break: break-all;
   hyphens: auto;
   orphans: 3;
   widows: 3;
@@ -118,6 +121,7 @@
 .markdown-body h1 {
   font-size: calc(34 / 12 * var(--md2pdf-font-size));
   text-align: center;
+  --md2pdf-address-break: normal;
   margin: 0 0 calc(0.75em * var(--md2pdf-space));
   /* The ornament is a block inside the heading; without this a page can break between them. */
   break-inside: avoid;
@@ -199,6 +203,11 @@
 .markdown-body a.header-anchor {
   display: none;
 }
+/* A long address in justified text may break anywhere, without a hyphen, so it starts on the line where it
+   falls rather than dropping whole and leaving wide gaps in the line before (#150). */
+.markdown-body a.markdown-address {
+  word-break: var(--md2pdf-address-break);
+}
 
 /* Bold: oxblood at the weight around it, and body-text color inside text that's already oxblood or a
    callout's color. IM Fell has no bold, and Safari fakes one by drawing each letter three times,
@@ -260,6 +269,7 @@
 }
 .markdown-body blockquote p {
   text-align: left;
+  --md2pdf-address-break: normal;
 }
 
 /* Callouts (GitHub alerts and Obsidian callouts): a ruled box, its title in small capitals. */
@@ -293,6 +303,7 @@
   font-variant: small-caps;
   letter-spacing: 0.05em;
   text-align: left;
+  --md2pdf-address-break: normal;
   hyphens: manual;
 }
 .markdown-body .markdown-alert-title .octicon {
@@ -415,6 +426,7 @@
 .markdown-body td {
   padding: 0.35em 0.9em;
   text-align: left;
+  --md2pdf-address-break: normal;
   hyphens: manual;
 }
 .markdown-body td {

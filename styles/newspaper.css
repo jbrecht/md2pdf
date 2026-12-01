@@ -101,6 +101,8 @@
   color: var(--md2pdf-text);
   /* A long web address wraps at the margin instead of making Chrome shrink the page to fit it. */
   overflow-wrap: break-word;
+  /* Whether a long address may break anywhere, set beside each text-align: only in justified text. */
+  --md2pdf-address-break: normal;
   font-kerning: normal;
   font-synthesis-weight: none;
   -webkit-print-color-adjust: exact;
@@ -109,6 +111,7 @@
 
 .markdown-body p {
   text-align: justify;
+  --md2pdf-address-break: break-all;
   hyphens: auto;
   orphans: 2;
   widows: 2;
@@ -117,6 +120,7 @@
 .markdown-body li,
 .markdown-body li > p {
   text-align: left;
+  --md2pdf-address-break: normal;
   hyphens: auto;
 }
 
@@ -163,6 +167,7 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   text-align: center;
+  --md2pdf-address-break: normal;
   text-indent: 0;
   hyphens: manual;
 }
@@ -178,6 +183,7 @@
   line-height: calc(1 + 0.3 * var(--md2pdf-leading));
   break-after: avoid;
   text-align: center;
+  --md2pdf-address-break: normal;
 }
 
 /* Headlines: ## and any # after the nameplate, in heavy Bodoni capitals across the page. */
@@ -211,6 +217,7 @@
   break-inside: avoid;
   break-after: avoid;
   text-align: center;
+  --md2pdf-address-break: normal;
   text-indent: 0;
   hyphens: manual;
   margin: calc(-4 / 14 * var(--md2pdf-font-size) * var(--md2pdf-space)) 8% calc(16 / 14 * var(--md2pdf-font-size) * var(--md2pdf-space));
@@ -251,6 +258,7 @@
   font-size: calc(11 / 14 * var(--md2pdf-font-size));
   letter-spacing: 0.1em;
   text-align: left;
+  --md2pdf-address-break: normal;
   margin: calc(14 / 14 * var(--md2pdf-font-size) * var(--md2pdf-space)) 0 calc(6 / 14 * var(--md2pdf-font-size) * var(--md2pdf-space));
 }
 .markdown-body h5,
@@ -259,6 +267,7 @@
   font-weight: 400;
   font-style: italic;
   text-align: left;
+  --md2pdf-address-break: normal;
   margin: calc(12 / 14 * var(--md2pdf-font-size) * var(--md2pdf-space)) 0 calc(4 / 14 * var(--md2pdf-font-size) * var(--md2pdf-space));
 }
 .markdown-body h6 {
@@ -314,6 +323,20 @@
 }
 .markdown-body a.header-anchor {
   display: none;
+}
+/* A long address in justified text may break anywhere, without a hyphen, so it starts on the line where it
+   falls rather than dropping whole and leaving wide gaps in the line before (#150). */
+.markdown-body a.markdown-address {
+  word-break: var(--md2pdf-address-break);
+}
+/* On a story's small-capitals first line an address keeps its own case, which a web address's path needs. */
+.markdown-body > h1:first-child + p + p a.markdown-address,
+.markdown-body > h1:not(:first-child) + p a.markdown-address,
+.markdown-body > h2 + p a.markdown-address,
+.markdown-body > h2 + .markdown-italic-line + p a.markdown-address,
+.markdown-body > h1:not(:first-child) + .markdown-italic-line + p a.markdown-address {
+  font-variant-caps: normal;
+  letter-spacing: normal;
 }
 
 .markdown-body strong,
@@ -403,10 +426,12 @@
   line-height: calc(1 + 0.3 * var(--md2pdf-leading));
   font-style: italic;
   text-align: center;
+  --md2pdf-address-break: normal;
   break-inside: avoid;
 }
 .markdown-body blockquote :is(p, li) {
   text-align: center;
+  --md2pdf-address-break: normal;
   text-indent: 0;
   hyphens: manual;
   text-wrap: balance;
@@ -417,9 +442,11 @@
 .markdown-body blockquote :is(ul, ol) {
   display: inline-block;
   text-align: left;
+  --md2pdf-address-break: normal;
 }
 .markdown-body blockquote :is(ul, ol) li {
   text-align: left;
+  --md2pdf-address-break: normal;
 }
 /* A pull quote's attribution (`— The Treasurer` after a blank `>` line) is set like the dateline. */
 .markdown-body blockquote > .markdown-attribution:nth-child(2):last-child {
@@ -436,10 +463,12 @@
   line-height: calc(1 + 0.42 * var(--md2pdf-leading));
   font-style: normal;
   text-align: justify;
+  --md2pdf-address-break: break-all;
   break-inside: auto;
 }
 .markdown-body blockquote:has(> :nth-child(2):not(:where(.markdown-attribution:last-child))) p {
   text-align: justify;
+  --md2pdf-address-break: break-all;
   hyphens: auto;
   text-wrap: wrap;
 }
@@ -501,6 +530,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   text-align: center;
+  --md2pdf-address-break: normal;
   text-indent: 0;
   hyphens: manual;
 }
@@ -628,6 +658,7 @@
 .markdown-body td {
   padding: calc(4 / 14 * var(--md2pdf-font-size)) calc(9 / 14 * var(--md2pdf-font-size));
   text-align: left;
+  --md2pdf-address-break: normal;
   hyphens: manual;
 }
 .markdown-body :is(th, td):first-child {
@@ -697,6 +728,7 @@
 }
 .markdown-body .footnotes :is(li, p) {
   text-align: left;
+  --md2pdf-address-break: normal;
   hyphens: manual;
 }
 .markdown-body .footnotes li p + p {
