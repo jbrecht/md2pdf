@@ -228,6 +228,7 @@
 .markdown-body code,
 .markdown-body kbd {
   font-family: var(--md2pdf-code-font);
+  hyphens: manual;
   font-size: 0.84em;
 }
 .markdown-body kbd {
@@ -327,6 +328,7 @@
 .markdown-body td {
   padding: 0.3em 0.8em;
   text-align: left;
+  hyphens: manual;
 }
 .markdown-body th {
   font-weight: normal;

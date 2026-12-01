@@ -523,8 +523,7 @@ const fitTablesProbe = (column) => `<script>
         const cell = el.closest('td, th');
         if (!cell || el.closest('table') !== table || el.parentElement.closest('code, a')) continue;
         const breaks = lineBreaks(el);
-        // A style that hyphenates may break a word with a hyphen of its own.
-        if (!anywhere && getComputedStyle(el).hyphens !== 'auto') {
+        if (!anywhere) {
           for (const [before, after] of breaks) {
             if (!/[\\s/-]/.test(before) && !/[\\s._]/.test(after)) out.problems.push(\`\${name}: "\${el.textContent}" breaks between "\${before}" and "\${after}"\`);
           }
@@ -1766,56 +1765,79 @@ test('no style lets a page break between the footnotes line and the first footno
   }
 });
 
-test('no style hyphenates inside a link, and a long address still breaks at the margin (#149)', () => {
-  // A hyphen printed inside an address gets typed by whoever copies it from the paper.
+test('no style hyphenates inside a link, code or a table, and a long address or command still breaks at the margin (#149, #154)', () => {
+  // A hyphen printed inside an address or a command gets typed by whoever copies it from the paper.
   const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
   try {
     const long = 'secretary@marrowbayrowingclubandsocietyofancientmariners.lighthousekeepers.example.org';
-    const links = createRenderer({ hljs }).render(`# A heading with [a link](https://example.org)
+    const command = 'fitTablesToTheirOwnContainingBoxWithoutShrinkingTheTextOrTheColumnsAtAll';
+    const doc = createRenderer({ hljs }).render(`# A heading with [a link](https://example.org) and \`code\`
 
-A paragraph with [a link with *emphasis* and \`code\`](https://example.org) and <secretary@marrowbayrowingclub.example.org>.
+A paragraph with [a link with *emphasis* and \`code\`](https://example.org) and <secretary@marrowbayrowingclub.example.org>, \`code\` and <kbd>Control</kbd>.
 
-- An item with https://www.marrowbayrowingclub.example.org/membership in it.
+- An item with https://www.marrowbayrowingclub.example.org/membership and \`code\` in it.
 
-> A quote with [a link](https://example.org).
+- An item with a code block and a table.
+
+  \`\`\`
+  npm run demo
+  \`\`\`
+
+  | Cell | Cell |
+  | - | - |
+  | Unquestionably | \`code\` |
+
+> A quote with [a link](https://example.org) and \`code\`.
 
 | Cell |
 | - |
-| [a link](https://example.org) |
+| [a link](https://example.org) and \`code\` |
 
 > [!NOTE]
-> A callout with [a link](https://example.org).
+> A callout with [a link](https://example.org) and \`code\`.
 
 Text with a note.[^1]
 
-[^1]: A note with [a link](https://example.org).
+[^1]: A note with [a link](https://example.org) and \`code\`.
 
 Write to <${long}> today.
+
+Run \`${command}\` today.
 `);
     for (const style of STYLE_NAMES) {
-      writeFileSync(join(dir, 'links.html'), `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>${screenCss(style)}</style></head>
-<body><article class="markdown-body">${links}</article>
+      writeFileSync(join(dir, 'unhyphenated.html'), `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>${screenCss(style)}</style></head>
+<body><article class="markdown-body">${doc}</article>
 <script>
-  const all = [...document.querySelectorAll('.markdown-body a:not(.header-anchor):not(.footnote-backref)')];
-  const hyphenated = all.flatMap((a) => [a, ...a.querySelectorAll('*')])
+  const links = [...document.querySelectorAll('.markdown-body a:not(.header-anchor):not(.footnote-backref)')];
+  const code = [...document.querySelectorAll('.markdown-body :is(code, kbd)')];
+  const cells = [...document.querySelectorAll('.markdown-body :is(td, th)')];
+  const hyphenated = [...links, ...code, ...cells].flatMap((el) => [el, ...el.querySelectorAll('*')])
     .filter((el) => getComputedStyle(el).hyphens === 'auto')
-    .map((el) => el.tagName.toLowerCase() + ' in "' + el.closest('p, li, td, th, h1, h2, h3, h4, h5, h6').textContent.trim().slice(0, 30) + '"');
-  const long = document.querySelector('a[href="mailto:${long}"]');
-  const p = long.closest('p');
-  p.style.width = '240px';
-  const rects = [...long.getClientRects()];
+    .map((el) => el.tagName.toLowerCase() + ' in "' + el.closest('p, li, td, th, pre, h1, h2, h3, h4, h5, h6').textContent.trim().slice(0, 30) + '"');
+  const margin = (el) => {
+    const p = el.closest('p');
+    p.style.width = '240px';
+    const rects = [...el.getClientRects()];
+    return { lines: rects.length, overrun: Math.max(...rects.map((r) => r.right)) - p.getBoundingClientRect().right };
+  };
   window.probeOut = {
-    count: all.length,
+    links: links.length,
+    code: code.length,
+    inList: cells.filter((cell) => cell.closest('li')).length,
     hyphenated,
-    lines: rects.length,
-    overrun: Math.max(...rects.map((r) => r.right)) - p.getBoundingClientRect().right,
+    address: margin(document.querySelector('a[href="mailto:${long}"]')),
+    command: margin([...document.querySelectorAll('code')].find((el) => el.textContent === '${command}')),
   };
 </script></body></html>`);
-      const out = probeInChrome(join(dir, 'links.html'), dir);
-      assert.equal(out.count, 10, `${style}: links found`);
-      assert.deepEqual(out.hyphenated, [], `${style} hyphenates inside links`);
-      assert.ok(out.overrun <= 0.5, `${style}: the long address runs ${out.overrun.toFixed(1)}px past the margin`);
-      assert.ok(out.lines > 1, `${style}: the long address didn't need to break, so the margin went untested`);
+      const out = probeInChrome(join(dir, 'unhyphenated.html'), dir);
+      assert.equal(out.links, 10, `${style}: links found`);
+      assert.equal(out.code, 12, `${style}: code and keys found`);
+      assert.equal(out.inList, 4, `${style}: cells of the table in a list found`);
+      assert.deepEqual(out.hyphenated, [], `${style} hyphenates inside a link, code or a table`);
+      for (const what of ['address', 'command']) {
+        assert.ok(out[what].overrun <= 0.5, `${style}: the long ${what} runs ${out[what].overrun.toFixed(1)}px past the margin`);
+        assert.ok(out[what].lines > 1, `${style}: the long ${what} didn't need to break, so the margin went untested`);
+      }
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

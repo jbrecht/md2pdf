@@ -512,6 +512,7 @@
 .markdown-body code,
 .markdown-body kbd {
   font-family: var(--md2pdf-code-font);
+  hyphens: manual;
   font-size: 0.93em;
 }
 .markdown-body :not(pre) > code {
@@ -619,6 +620,7 @@
 .markdown-body td {
   padding: calc(4 / 14 * var(--md2pdf-font-size)) calc(9 / 14 * var(--md2pdf-font-size));
   text-align: left;
+  hyphens: manual;
 }
 .markdown-body :is(th, td):first-child {
   padding-left: calc(3 / 14 * var(--md2pdf-font-size));
