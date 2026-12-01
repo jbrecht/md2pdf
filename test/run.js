@@ -2683,6 +2683,33 @@ test('newspaper style makes an italic line under a headline its deck, and every 
   }
 });
 
+test('newspaper style keeps a quote and its attribution a pull quote, and a letter that ends in a signature plain text', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const html = createRenderer({ hljs }).render('> Pull quote.\n\n> Quoted.\n>\n> — The Treasurer\n\n> Dear editor,\n>\n> Thanks.\n>\n> — A reader\n\n> First.\n>\n> Second.\n\nNoted.[^1]\n\n[^1]: A note.\n\n    > First.\n    >\n    > Second.\n');
+    writeFileSync(join(dir, 'quotes.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('newspaper')}</style></head>
+<body><article class="markdown-body">${html}</article>
+<script>
+  const look = (el) => { const s = getComputedStyle(el); return { size: parseFloat(s.fontSize), style: s.fontStyle, align: s.textAlign, transform: s.textTransform }; };
+  const quotes = [...document.querySelectorAll('.markdown-body > blockquote')];
+  window.probeOut = { quotes: quotes.map(look), attribution: look(quotes[1].lastElementChild), signature: look(quotes[2].lastElementChild),
+    footnoteIndent: getComputedStyle(document.querySelector('.footnotes blockquote p + p')).textIndent };
+</script></body></html>`);
+    const { quotes: [pull, attributed, letter, plain], attribution, signature, footnoteIndent } = probeInChrome(join(dir, 'quotes.html'), dir);
+    assert.deepEqual(attributed, pull, 'a quote with an attribution is no longer a pull quote');
+    assert.deepEqual(letter, plain, "a letter that ends in a signature looks unlike one that doesn't");
+    assert.notDeepEqual(letter, pull);
+    assert.equal(attribution.style, 'normal');
+    assert.equal(attribution.transform, 'uppercase');
+    assert.equal(attribution.align, 'center');
+    assert.ok(attribution.size < pull.size, `the attribution is ${attribution.size}px, the quote ${pull.size}px`);
+    assert.equal(signature.transform, 'none', "a letter's signature is set as an attribution");
+    assert.equal(footnoteIndent, '0px', "a quote's later paragraphs in a footnote are indented");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("cyberpunk style numbers only the document's own ## sections", () => {
   const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
   try {
@@ -3422,6 +3449,23 @@ test('a paragraph that is italic from start to end is marked as an italic line',
   for (const src of ['*Courier* has learned', 'Plain then *italic*', '*One* and *two*', '*x*\n*y*', '**Bold only**']) {
     assert.doesNotMatch(md.render(src), /markdown-italic-line/, src);
   }
+});
+
+test("a quote's last paragraph is marked as its attribution when it starts with a dash", () => {
+  const md = createRenderer({ hljs });
+  assert.equal(md.render('> "Never better."\n>\n> — The Treasurer'),
+    '<blockquote>\n<p>“Never better.”</p>\n<p class="markdown-attribution">— The Treasurer</p>\n</blockquote>\n');
+  for (const src of ['> Q\n>\n> -- Sam', '> Q\n>\n> --- Sam', '> Q\n>\n> ― Sam', '> Q\n>\n> -- *Sam*, at the meeting', '> One\n>\n> Two\n>\n> — Sam', '- > Q\n  >\n  > — Sam']) {
+    assert.match(md.render(src), /<p class="markdown-attribution">[–—―] (?:Sam|<em>Sam<\/em>, at the meeting)<\/p>/, src);
+  }
+  // Only the quote's last block, and never its only one: a lone dash line is the quote itself.
+  for (const src of ['> — Only line', '> Q\n> — same paragraph', '> Q\n>\n> Plain', '> Q\n>\n> **— Bold**', '> — Sam\n>\n> Q',
+    '> Q\n>\n> — Sam\n>\n> - list', '> Q\n>\n> —', '> Q\n>\n> ---- Sam', '> Q\n>\n> \\-- Sam', '> [!NOTE]\n> Callout\n>\n> — Sam', 'Q\n\n— Not quoted']) {
+    assert.doesNotMatch(md.render(src), /markdown-attribution/, src);
+  }
+  const nested = md.render('> Outer\n>\n> > Inner\n> >\n> > — In\n>\n> — Out');
+  assert.match(nested, /<p class="markdown-attribution">— In<\/p>\n<\/blockquote>\n<p class="markdown-attribution">— Out<\/p>/);
+  assert.match(md.render('> Outer\n>\n> > Inner\n> >\n> > — In'), /<p>Outer<\/p>\n<blockquote>\n<p>Inner<\/p>\n<p class="markdown-attribution">— In<\/p>/);
 });
 
 test('another markdown-it on the page can\'t change md2pdf\'s task lists', async () => {
