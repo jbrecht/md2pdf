@@ -2952,16 +2952,20 @@ test('newspaper style makes an italic line under a headline its deck, and every 
 test('newspaper style keeps a quote and its attribution a pull quote, and a letter that ends in a signature plain text', () => {
   const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
   try {
-    const html = createRenderer({ hljs }).render('> Pull quote.\n\n> Quoted.\n>\n> — The Treasurer\n\n> Dear editor,\n>\n> Thanks.\n>\n> — A reader\n\n> First.\n>\n> Second.\n\nNoted.[^1]\n\n[^1]: A note.\n\n    > First.\n    >\n    > Second.\n');
+    const html = createRenderer({ hljs }).render('> Pull quote.\n\n> Quoted.\n>\n> — The Treasurer\n\n> Dear editor,\n>\n> Thanks.\n>\n> — A reader\n\n> First.\n>\n> Second.\n\n> Quoted.\n> — The Treasurer\n\n> Quoted.  \n> — The Treasurer\n\nNoted.[^1]\n\n[^1]: A note.\n\n    > First.\n    >\n    > Second.\n');
     writeFileSync(join(dir, 'quotes.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('newspaper')}</style></head>
 <body><article class="markdown-body">${html}</article>
 <script>
   const look = (el) => { const s = getComputedStyle(el); return { size: parseFloat(s.fontSize), style: s.fontStyle, align: s.textAlign, transform: s.textTransform }; };
   const quotes = [...document.querySelectorAll('.markdown-body > blockquote')];
+  // Where the attribution sits in its quote, and how tall the quote is.
+  const place = (quote) => { const el = quote.querySelector('.markdown-attribution'); const q = quote.getBoundingClientRect(); const r = el.getBoundingClientRect();
+    return { ...look(el), display: getComputedStyle(el).display, spacing: getComputedStyle(el).letterSpacing, top: r.top - q.top, height: r.height, quote: q.height }; };
   window.probeOut = { quotes: quotes.map(look), attribution: look(quotes[1].lastElementChild), signature: look(quotes[2].lastElementChild),
+    places: [quotes[1], quotes[4], quotes[5]].map(place),
     footnoteIndent: getComputedStyle(document.querySelector('.footnotes blockquote p + p')).textIndent };
 </script></body></html>`);
-    const { quotes: [pull, attributed, letter, plain], attribution, signature, footnoteIndent } = probeInChrome(join(dir, 'quotes.html'), dir);
+    const { quotes: [pull, attributed, letter, plain, sameParagraph], attribution, signature, places: [apart, under, underBreak], footnoteIndent } = probeInChrome(join(dir, 'quotes.html'), dir);
     assert.deepEqual(attributed, pull, 'a quote with an attribution is no longer a pull quote');
     assert.deepEqual(letter, plain, "a letter that ends in a signature looks unlike one that doesn't");
     assert.notDeepEqual(letter, pull);
@@ -2970,6 +2974,10 @@ test('newspaper style keeps a quote and its attribution a pull quote, and a lett
     assert.equal(attribution.align, 'center');
     assert.ok(attribution.size < pull.size, `the attribution is ${attribution.size}px, the quote ${pull.size}px`);
     assert.equal(signature.transform, 'none', "a letter's signature is set as an attribution");
+    assert.deepEqual(sameParagraph, pull, 'a quote with an attribution on its last line is no longer a pull quote');
+    assert.equal(apart.transform, 'uppercase');
+    assert.deepEqual(under, apart, 'an attribution typed straight under the quote is set unlike one after a blank line');
+    assert.deepEqual(underBreak, apart, 'an attribution after a hard line break is set unlike one after a blank line');
     assert.equal(footnoteIndent, '0px', "a quote's later paragraphs in a footnote are indented");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -3747,16 +3755,30 @@ test('a link longer than 12 characters whose text is its own address is marked (
   }
 });
 
-test("a quote's last paragraph is marked as its attribution when it starts with a dash", () => {
+test("a quote's last paragraph or last line is marked as its attribution when it starts with a dash", () => {
   const md = createRenderer({ hljs });
   assert.equal(md.render('> "Never better."\n>\n> — The Treasurer'),
     '<blockquote>\n<p>“Never better.”</p>\n<p class="markdown-attribution">— The Treasurer</p>\n</blockquote>\n');
   for (const src of ['> Q\n>\n> -- Sam', '> Q\n>\n> --- Sam', '> Q\n>\n> ― Sam', '> Q\n>\n> -- *Sam*, at the meeting', '> One\n>\n> Two\n>\n> — Sam', '- > Q\n  >\n  > — Sam']) {
     assert.match(md.render(src), /<p class="markdown-attribution">[–—―] (?:Sam|<em>Sam<\/em>, at the meeting)<\/p>/, src);
   }
-  // Only the quote's last block, and never its only one: a lone dash line is the quote itself.
-  for (const src of ['> — Only line', '> Q\n> — same paragraph', '> Q\n>\n> Plain', '> Q\n>\n> **— Bold**', '> — Sam\n>\n> Q',
+  // Only the quote's last block, and a lone dash line is the quote itself.
+  for (const src of ['> — Only line', '> Q\n>\n> Plain', '> Q\n>\n> **— Bold**', '> — Sam\n>\n> Q',
     '> Q\n>\n> — Sam\n>\n> - list', '> Q\n>\n> —', '> Q\n>\n> ---- Sam', '> Q\n>\n> \\-- Sam', '> [!NOTE]\n> Callout\n>\n> — Sam', 'Q\n\n— Not quoted']) {
+    assert.doesNotMatch(md.render(src), /markdown-attribution/, src);
+  }
+  // Typed straight under the quote, it's the last line of the quote's only paragraph: a span, so the paragraph stays one.
+  assert.equal(md.render('> "Never better."\n> — The Treasurer'),
+    '<blockquote>\n<p>“Never better.”\n<span class="markdown-attribution">— The Treasurer</span></p>\n</blockquote>\n');
+  assert.equal(md.render('> One\n> two.  \n> -- *Sam*, at the meeting'),
+    '<blockquote>\n<p>One\ntwo.<br>\n<span class="markdown-attribution">– <em>Sam</em>, at the meeting</span></p>\n</blockquote>\n');
+  for (const src of ['- > Q.\n  > --- Sam', '> Q?\n> — Sam', '> *"Q!"*\n> — Sam', '> Q…[^1]\n> — Sam\n\n[^1]: Note.', '> One —\n> two.\n> — Sam']) {
+    assert.match(md.render(src), /<span class="markdown-attribution">— Sam<\/span><\/p>/, src);
+  }
+  // A last line that starts with a dash isn't an attribution when it carries on the sentence before it, or in dialogue.
+  for (const src of ['> "I looked at the books for an hour\n> — and then I laughed."', '> — Are you coming?\n> — No.', '> Open daily\n> – 9 to 5', '> Never better\n> — Sam',
+    '> "Yes — and no."', '> — Sam\n> said so.', '> Q.\n> — Sam\n> and more', '> *Q.\n> — Sam*', '> Q.\n> **— Bold**', '> Q.\n> —', '> Q.\n> \\-- Sam',
+    '> Q.\n> — Sam\n>\n> More', '> One\n>\n> Two.\n> — Sam', '> [!NOTE]\n> Callout.\n> — Sam', 'Q.\n— Not quoted']) {
     assert.doesNotMatch(md.render(src), /markdown-attribution/, src);
   }
   const nested = md.render('> Outer\n>\n> > Inner\n> >\n> > — In\n>\n> — Out');

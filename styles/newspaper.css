@@ -448,12 +448,19 @@
   text-align: left;
   --md2pdf-address-break: normal;
 }
-/* A pull quote's attribution (`— The Treasurer` after a blank `>` line) is set like the dateline. */
-.markdown-body blockquote > .markdown-attribution:nth-child(2):last-child {
+/* A pull quote's attribution (`— The Treasurer` as its last line, or after a blank `>` line) is set like
+   the dateline. */
+.markdown-body blockquote > .markdown-attribution:nth-child(2):last-child,
+.markdown-body blockquote > p:only-child > .markdown-attribution {
   font-size: calc(11 / 14 * var(--md2pdf-font-size));
   font-style: normal;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+/* As the quote's last line it's a span in the quote's paragraph, set where its own paragraph would be. */
+.markdown-body blockquote > p:only-child > .markdown-attribution {
+  display: block;
+  margin-top: calc(8 / 14 * var(--md2pdf-font-size) * var(--md2pdf-space));
 }
 /* A quote of more than one block, such as a letter or a statement, reads as text rather than a pull
    quote: body size, roman and justified between the same rules, and free to break across columns. A
