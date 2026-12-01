@@ -1766,6 +1766,62 @@ test('no style lets a page break between the footnotes line and the first footno
   }
 });
 
+test('no style hyphenates inside a link, and a long address still breaks at the margin (#149)', () => {
+  // A hyphen printed inside an address gets typed by whoever copies it from the paper.
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const long = 'secretary@marrowbayrowingclubandsocietyofancientmariners.lighthousekeepers.example.org';
+    const links = createRenderer({ hljs }).render(`# A heading with [a link](https://example.org)
+
+A paragraph with [a link with *emphasis* and \`code\`](https://example.org) and <secretary@marrowbayrowingclub.example.org>.
+
+- An item with https://www.marrowbayrowingclub.example.org/membership in it.
+
+> A quote with [a link](https://example.org).
+
+| Cell |
+| - |
+| [a link](https://example.org) |
+
+> [!NOTE]
+> A callout with [a link](https://example.org).
+
+Text with a note.[^1]
+
+[^1]: A note with [a link](https://example.org).
+
+Write to <${long}> today.
+`);
+    for (const style of STYLE_NAMES) {
+      writeFileSync(join(dir, 'links.html'), `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>${screenCss(style)}</style></head>
+<body><article class="markdown-body">${links}</article>
+<script>
+  const all = [...document.querySelectorAll('.markdown-body a:not(.header-anchor):not(.footnote-backref)')];
+  const hyphenated = all.flatMap((a) => [a, ...a.querySelectorAll('*')])
+    .filter((el) => getComputedStyle(el).hyphens === 'auto')
+    .map((el) => el.tagName.toLowerCase() + ' in "' + el.closest('p, li, td, th, h1, h2, h3, h4, h5, h6').textContent.trim().slice(0, 30) + '"');
+  const long = document.querySelector('a[href="mailto:${long}"]');
+  const p = long.closest('p');
+  p.style.width = '240px';
+  const rects = [...long.getClientRects()];
+  window.probeOut = {
+    count: all.length,
+    hyphenated,
+    lines: rects.length,
+    overrun: Math.max(...rects.map((r) => r.right)) - p.getBoundingClientRect().right,
+  };
+</script></body></html>`);
+      const out = probeInChrome(join(dir, 'links.html'), dir);
+      assert.equal(out.count, 10, `${style}: links found`);
+      assert.deepEqual(out.hyphenated, [], `${style} hyphenates inside links`);
+      assert.ok(out.overrun <= 0.5, `${style}: the long address runs ${out.overrun.toFixed(1)}px past the margin`);
+      assert.ok(out.lines > 1, `${style}: the long address didn't need to break, so the margin went untested`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('no style lets a footnote mark start a line', () => {
   // Browsers may break a line between punctuation and the "[" that follows it.
   const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));

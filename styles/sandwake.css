@@ -241,6 +241,7 @@
 .markdown-body a {
   color: #1d4a86;
   text-decoration: none;
+  hyphens: manual;
 }
 .markdown-body a.header-anchor {
   display: none;

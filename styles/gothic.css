@@ -194,6 +194,7 @@
 .markdown-body a {
   color: var(--md2pdf-accent);
   text-decoration: none;
+  hyphens: manual;
 }
 .markdown-body a.header-anchor {
   display: none;
