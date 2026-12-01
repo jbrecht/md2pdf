@@ -1,5 +1,5 @@
 // Prints HTML files through WebKit's print path, the one Safari's print dialog uses, and writes the
-// text a reader copies from each PDF. Used by test/run.js; macOS only.
+// text a reader copies from each PDF. Used by test/safari.test.js; macOS only.
 // Usage: swiftc -O webkit-print.swift -o webkit-print && ./webkit-print <file.html>...
 //   writes <file>.webkit.pdf and <file>.webkit.txt beside each file; exits non-zero on any failure.
 import AppKit
