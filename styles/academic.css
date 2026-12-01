@@ -33,6 +33,8 @@
   color: var(--md2pdf-text);
   /* A long web address wraps at the margin instead of making Chrome shrink the page to fit it. */
   overflow-wrap: break-word;
+  /* Whether a long address may break anywhere, set beside each text-align: only in justified text. */
+  --md2pdf-address-break: normal;
   font-kerning: normal;
   counter-reset: h2 figure;
   -webkit-print-color-adjust: exact;
@@ -42,6 +44,7 @@
 .markdown-body p,
 .markdown-body li {
   text-align: justify;
+  --md2pdf-address-break: break-all;
   hyphens: auto;
   orphans: 2;
   widows: 2;
@@ -74,6 +77,7 @@
   font-size: calc(17 / 11 * var(--md2pdf-font-size));
   font-weight: normal;
   text-align: center;
+  --md2pdf-address-break: normal;
   margin: 0 0 calc(1.5em * var(--md2pdf-space));
 }
 .markdown-body h1:not(:first-child) {
@@ -126,6 +130,11 @@
 }
 .markdown-body a.header-anchor {
   display: none;
+}
+/* A long address in justified text may break anywhere, without a hyphen, so it starts on the line where it
+   falls rather than dropping whole and leaving wide gaps in the line before (#150). */
+.markdown-body a.markdown-address {
+  word-break: var(--md2pdf-address-break);
 }
 
 /* Lists */
@@ -207,6 +216,7 @@
   font-weight: bold;
   letter-spacing: 0.03em;
   text-align: left;
+  --md2pdf-address-break: normal;
   hyphens: manual;
 }
 .markdown-body .markdown-alert-title .octicon {
@@ -328,6 +338,7 @@
 .markdown-body td {
   padding: 0.3em 0.8em;
   text-align: left;
+  --md2pdf-address-break: normal;
   hyphens: manual;
 }
 .markdown-body th {
