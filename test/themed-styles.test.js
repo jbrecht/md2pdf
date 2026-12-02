@@ -542,3 +542,48 @@ test('fiendish style sets emphasis in the italic preamble upright, so it shows (
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('wanted style prints with its bundled fonts', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# Wanted\n\n*Dead or Alive*\n\n## $500 Reward\n\nPlain, **bold**, *italic* and `code` text.\n');
+    const r = run('-s', 'wanted', join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const fonts = pdfFonts(join(dir, 'one.pdf'));
+    for (const face of ['HoltwoodOneSC-Regular', 'OldStandardTT-Regular', 'OldStandardTT-Bold', 'OldStandardTT-Italic', 'CourierPrime-Regular']) assert.ok(fonts.includes(face), `${face} not in ${fonts}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('wanted style never fakes a bold in its one-weight wood type', () => {
+  // Holtwood One SC has no bold; Safari fakes one by drawing the letters several times, repeating the PDF's text.
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const md = createRenderer({ hljs });
+    writeFileSync(join(dir, 'bold.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('wanted')}</style></head>
+<body><article class="markdown-body">${md.render([
+      '# A **bold** title', '*Dead or **Alive***', '## A **bold** reward[^1]', '### A **bold** line',
+      'Plain **bold** text.',
+      '| **Name** |\n|---|\n| **x** |',
+      '> [!note] Is it **done**?\n> Not yet.',
+      '> # Notice\n>\n> *Seen **Tuesday** near the mill*',
+      '[^1]: In gold.',
+    ].join('\n\n'))}</article>
+<script>
+  const weight = (sel) => getComputedStyle(document.querySelector(sel)).fontWeight;
+  window.probeOut = Object.fromEntries(Object.entries({
+    h1: '.markdown-body > h1 strong', strap: '.markdown-italic-line strong', h2: 'h2 strong', mark: 'h2 .footnote-ref a', h3: 'h3 strong',
+    th: 'th strong', title: '.markdown-alert-title strong', p: '.markdown-body > p:not(.markdown-italic-line) > strong', td: 'td strong',
+    quoted: 'blockquote .markdown-italic-line strong',
+  }).map(([what, sel]) => [what, weight(sel)]));
+</script></body></html>`);
+    const bold = probeInChrome(join(dir, 'bold.html'), dir);
+    for (const what of ['h1', 'strap', 'h2', 'mark', 'h3', 'th', 'title']) assert.equal(bold[what], '400', what);
+    // Text in Old Standard, which has a real bold, keeps it.
+    for (const what of ['p', 'td', 'quoted']) assert.equal(bold[what], '700', what);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

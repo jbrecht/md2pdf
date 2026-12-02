@@ -36,6 +36,7 @@ const STYLES = {
   cyberpunk: styleFiles('cyberpunk'),
   newspaper: styleFiles('newspaper'),
   fiendish: styleFiles('fiendish'),
+  wanted: styleFiles('wanted'),
 };
 const FALLBACK_STYLE = 'github';
 // Not STYLES[name], which is truthy for names every object inherits, such as toString.
