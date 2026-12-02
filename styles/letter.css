@@ -431,7 +431,6 @@
 }
 .markdown-body .markdown-alert-title {
   color: var(--md2pdf-callout);
-  margin-bottom: calc(2 * var(--letter-pt) * var(--md2pdf-space));
   text-decoration: underline;
   text-decoration-thickness: 0.045em;
   text-underline-offset: 0.14em;
@@ -468,7 +467,7 @@
   background: var(--md2pdf-background);
 }
 .markdown-body pre {
-    margin: calc(8 * var(--letter-pt) * var(--md2pdf-space)) 0 calc(10 * var(--letter-pt) * var(--md2pdf-space));
+  margin: calc(8 * var(--letter-pt) * var(--md2pdf-space)) 0 calc(10 * var(--letter-pt) * var(--md2pdf-space));
   padding: calc(8 * var(--letter-pt)) calc(12 * var(--letter-pt)) calc(9 * var(--letter-pt));
   border: 0.75pt solid var(--md2pdf-rule);
   background: var(--md2pdf-surface);
