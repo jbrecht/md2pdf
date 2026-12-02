@@ -172,7 +172,7 @@
   margin: 0 0 calc(2 * var(--letter-pt) * var(--md2pdf-space));
   text-indent: 1.6em;
   text-align: left;
-  text-wrap: pretty;
+  /* No text-wrap: pretty: a writer fills each line, and Safari's evens the lines out by ending them early. */
   hyphens: manual;
   orphans: 2;
   widows: 2;
