@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import hljs from 'highlight.js';
 import { createRenderer } from '../lib/render.js';
+import { options } from '../lib/styles.js';
 import { FIXTURES, run, pageCount, pdfFonts, workspace, probeInChrome, screenCss, stylesheetWithFonts } from './helpers.js';
 
 test('worksheet style prints with its bundled fonts', () => {
@@ -583,6 +584,63 @@ test('wanted style never fakes a bold in its one-weight wood type', () => {
     for (const what of ['h1', 'strap', 'h2', 'mark', 'h3', 'th', 'title']) assert.equal(bold[what], '400', what);
     // Text in Old Standard, which has a real bold, keeps it.
     for (const what of ['p', 'td', 'quoted']) assert.equal(bold[what], '700', what);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Each hand of the letter style, with the face Chrome embeds for it.
+const LETTER_HANDS = { quill: 'Italianno-Regular', copperplate: 'PinyonScript', cursive: 'LaBelleAurore', round: 'DawningofaNewDay', scrawl: 'Zeyada', print: 'ReenieBeanie' };
+
+test('letter style prints each hand with its bundled font, and only that hand', () => {
+  assert.deepEqual(Object.keys(options.letter.hand.choices), Object.keys(LETTER_HANDS));
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# Dear Mira,\n\n*Harrowgate, the 14th*\n\nPlain, **bold**, *italic* and `code` text.\n\n## Edric\n\n### P.S.\n\nFeed the cat.\n');
+    for (const [hand, face] of Object.entries(LETTER_HANDS)) {
+      const r = run('-s', 'letter', '--option', `hand=${hand}`, '-o', join(dir, `${hand}.pdf`), join(dir, 'one.md'));
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stderr, '');
+      const fonts = pdfFonts(join(dir, `${hand}.pdf`));
+      assert.ok(fonts.some((f) => f.startsWith(face)), `${hand}: ${face} not in ${fonts}`);
+      assert.ok(fonts.includes('CourierPrime-Regular'), `${hand}: CourierPrime-Regular not in ${fonts}`);
+      const others = Object.values(LETTER_HANDS).filter((other) => other !== face && fonts.some((f) => f.startsWith(other)));
+      assert.deepEqual(others, [], `${hand} also embeds another hand`);
+    }
+    // With no option, the default hand.
+    const r = run('-s', 'letter', join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(pdfFonts(join(dir, 'one.pdf')).some((f) => f.startsWith(LETTER_HANDS.quill)));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('letter style never fakes a bold or an italic in a hand', () => {
+  // A hand has one weight and no italic; Safari fakes a bold by drawing the letters several times, repeating the PDF's text.
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const md = createRenderer({ hljs });
+    writeFileSync(join(dir, 'bold.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('letter')}</style></head>
+<body><article class="markdown-body">${md.render([
+      '# Dear **Mira**,', '*Harrowgate, the **14th***', 'Plain **bold** and *italic* text[^1].',
+      '- an **item** and *more*', '| **Name** |\n|---|\n| **x** *y* |',
+      '> [!note] Is it **done**?\n> Not *yet*.', '> A **quoted** *line*.',
+      '## **Edric**', '### **P.S.**', 'Feed the cat.', '#### A **small** heading',
+      '[^1]: In **gold**.',
+    ].join('\n\n'))}</article>
+<script>
+  const faces = (tag) => [...document.querySelectorAll('.markdown-body ' + tag)].map((el) => {
+    const s = getComputedStyle(el);
+    return (el.closest('h1, h2, h3, h4, th, td, li, blockquote, .markdown-alert-title, .markdown-alert, .footnotes, .markdown-italic-line, p')?.tagName ?? '?') + ' ' + s.fontWeight + ' ' + s.fontStyle;
+  });
+  const heads = [...document.querySelectorAll('.markdown-body :is(h1, h2, h3, h4, th, .markdown-alert-title, .footnote-ref a)')].map((el) => el.tagName + ' ' + getComputedStyle(el).fontWeight);
+  window.probeOut = { marked: [...faces('strong'), ...faces('em')], heads };
+</script></body></html>`);
+    const { marked, heads } = probeInChrome(join(dir, 'bold.html'), dir);
+    assert.ok(marked.length >= 16, `only ${marked.length} marked words found`);
+    assert.deepEqual(marked.filter((face) => !face.endsWith(' 400 normal')), []);
+    assert.deepEqual(heads.filter((head) => !head.endsWith(' 400')), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
