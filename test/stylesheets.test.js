@@ -30,6 +30,7 @@ for (const [style, marker] of [
   ['cyberpunk', /md2pdf Chakra Petch/],
   ['newspaper', /md2pdf Bodoni Moda/],
   ['fiendish', /md2pdf Cinzel/],
+  ['wanted', /md2pdf Holtwood One SC/],
 ]) {
   test(`${style} style renders with its own stylesheet`, () => {
     const dir = workspace();
