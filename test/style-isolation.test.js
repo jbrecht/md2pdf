@@ -44,7 +44,8 @@ for (const style of STYLE_NAMES) {
     for (const rule of rules) {
       if (rule instanceof CSSStyleRule) {
         for (const sel of rule.selectorText.split(/,(?![^(]*\\))/)) {
-          if (!/^\\s*(\\.markdown-body|:where\\(\\.markdown-body\\))(?![\\w-])/.test(sel)) global.push(sel.trim());
+          // :where(.markdown-body[data-md2pdf-option-…]) is a style's rule for one of its options.
+          if (!/^\\s*(\\.markdown-body|:where\\(\\.markdown-body(\\[data-md2pdf-option-[\\w-]+="[\\w-]+"\\])?\\))(?![\\w-])/.test(sel)) global.push(sel.trim());
         }
       } else if (rule instanceof CSSGroupingRule && !(rule instanceof CSSPageRule)) walk(rule.cssRules);
       // A bundled font is declared for the whole page, under a family name of md2pdf's own.

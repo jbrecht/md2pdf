@@ -25,7 +25,7 @@ body {
    do the sections and last block inside it, up to three sections deep, so none shows inside; at the end of
    a nested list, the next item is then an item's space away, as after text. */
 .markdown-body details {
-  margin-bottom: calc(5 * var(--letter-pt) * var(--md2pdf-space));
+  margin-bottom: calc(2 * var(--letter-pt) * var(--md2pdf-space));
 }
 .markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child,
 .markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child > :last-child,

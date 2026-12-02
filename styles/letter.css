@@ -149,9 +149,9 @@
 
 .markdown-body {
   /* One point at the hand's designed size: the design's measurements are in these, so they scale with
-     the text. --letter-line is one line of writing. */
+     the text. --letter-line is one line of writing at the designed leading, the unit of the larger gaps. */
   --letter-pt: calc(var(--md2pdf-font-size) / var(--letter-designed));
-  --letter-line: calc(var(--md2pdf-font-size) * (1 + var(--letter-lead) * var(--md2pdf-leading)));
+  --letter-line: calc(var(--md2pdf-font-size) * (1 + var(--letter-lead)));
   font-family: var(--md2pdf-font);
   background: var(--md2pdf-background);
   font-size: var(--md2pdf-font-size);
@@ -261,8 +261,8 @@
 .markdown-body h2::after {
   content: "";
   display: block;
-  height: 0.28em;
-  margin: -0.12em -0.5em 0 0.3em;
+  height: 0.16em;
+  margin: 0 -0.5em 0 0.3em;
   border-bottom: 0.05em solid currentColor;
   border-radius: 0 0 50% 50% / 0 0 100% 100%;
 }
@@ -404,15 +404,33 @@
   margin-bottom: 0;
 }
 
-/* Callouts (GitHub alerts and Obsidian callouts): a box ruled in ink, its title underlined. */
+/* Callouts (GitHub alerts and Obsidian callouts): a box ruled in ink, its title underlined; each kind in
+   an ink of its own. */
 
 .markdown-body .markdown-alert {
+  --md2pdf-callout: var(--md2pdf-text);
   margin: calc(10 * var(--letter-pt) * var(--md2pdf-space)) 0;
   padding: calc(5 * var(--letter-pt)) calc(12 * var(--letter-pt)) calc(7 * var(--letter-pt));
-  border: 0.75pt solid var(--md2pdf-text);
+  border: 0.75pt solid var(--md2pdf-callout);
   break-inside: avoid;
 }
+.markdown-body .markdown-alert-tip {
+  --md2pdf-callout: #3d5a3a;
+}
+.markdown-body .markdown-alert-important {
+  --md2pdf-callout: #3a4a66;
+}
+.markdown-body .markdown-alert-warning {
+  --md2pdf-callout: #8a4a1c;
+}
+.markdown-body .markdown-alert-caution {
+  --md2pdf-callout: #8f281c;
+}
+.markdown-body .markdown-alert-quote {
+  --md2pdf-callout: var(--md2pdf-muted);
+}
 .markdown-body .markdown-alert-title {
+  color: var(--md2pdf-callout);
   margin-bottom: calc(2 * var(--letter-pt) * var(--md2pdf-space));
   text-decoration: underline;
   text-decoration-thickness: 0.045em;
@@ -450,7 +468,7 @@
   background: var(--md2pdf-background);
 }
 .markdown-body pre {
-  margin: calc(8 * var(--letter-pt) * var(--md2pdf-space)) 0 calc(10 * var(--letter-pt) * var(--md2pdf-space));
+    margin: calc(8 * var(--letter-pt) * var(--md2pdf-space)) 0 calc(10 * var(--letter-pt) * var(--md2pdf-space));
   padding: calc(8 * var(--letter-pt)) calc(12 * var(--letter-pt)) calc(9 * var(--letter-pt));
   border: 0.75pt solid var(--md2pdf-rule);
   background: var(--md2pdf-surface);
