@@ -21,7 +21,8 @@ mkdir -p "$out"
 
 # A config file that doesn't exist, so the user's default style can't change anything.
 export MD2PDF_CONFIG="$out/.no-config.json"
-styles=$(node "$cli" --list-styles | cut -c3-)
+# A style's line is a marker, a space and its name; the lines under it list its options.
+styles=$(node "$cli" --list-styles | grep -E '^. [^ ]+$' | cut -c3-)
 inputs=("$here"/test/fixtures/*.md "$here/README.md")
 
 failed=0

@@ -4,6 +4,8 @@
 #
 #   ./set-style.sh            list styles (* marks the current default)
 #   ./set-style.sh classic    switch to the classic style
+#   ./set-style.sh <style> <option>=<choice>...
+#                             switch to a style and remember its options (the list shows each style's)
 
 set -eu
 
@@ -13,5 +15,7 @@ MD2PDF="$HOME/.local/bin/md2pdf"
 if (( $# == 0 )); then
   "$MD2PDF" --list-styles
 else
-  "$MD2PDF" --set-style "$1"
+  style=$1
+  shift
+  "$MD2PDF" --set-style "$style" ${@/#/--option=}
 fi
