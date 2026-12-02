@@ -1,0 +1,16 @@
+/* Sandwake's themed paper: pale sand in place of white. Load after ../sandwake.css, and when
+   printing load print/sandwake.css as well. */
+
+/* :where() keeps these as easy to override as sandwake.css's own defaults; coming later, they win
+   over those. */
+:where(.markdown-body) {
+  --md2pdf-background: #f4ead8;
+  --md2pdf-rule: #a8946f;
+  --md2pdf-surface: #eadcc3;
+}
+
+/* sandwake.css's comment color is under 4.5:1 on the sand code background. */
+.markdown-body .hljs-comment,
+.markdown-body .hljs-quote {
+  color: #665a48;
+}

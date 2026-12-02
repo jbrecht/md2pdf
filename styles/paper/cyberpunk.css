@@ -1,0 +1,145 @@
+/* Cyberpunk's themed paper: the job file on a dark screen, blue-black in place of white. Load after
+   ../cyberpunk.css, and when printing load print/cyberpunk.css as well. For PDFs read on a screen,
+   not for printing on paper.
+
+   cyberpunk.css writes its teal and its callout and syntax colors into its rules, so each rule
+   below repeats one of its selectors with only the colors changed: teal #007a8a becomes #22d3e6,
+   and the others a lighter color of the same hue. A color added to cyberpunk.css needs its dark
+   counterpart here. */
+
+/* :where() keeps these as easy to override as cyberpunk.css's own defaults; coming later, they win
+   over those. */
+:where(.markdown-body) {
+  --md2pdf-background: #0b0f17;
+  --md2pdf-text: #dfe7ef;
+  --md2pdf-muted: #8d9bab;
+  --md2pdf-accent: #ff4d9a;
+  --md2pdf-rule: #2a3646;
+  --md2pdf-surface: #141b27;
+}
+.markdown-body h1::after {
+  background:
+    linear-gradient(#22d3e6, #22d3e6) 0 0 / 140px 100% no-repeat,
+    linear-gradient(var(--md2pdf-accent), var(--md2pdf-accent)) 146px 0 / 28px 100% no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) 180px 0 / 8px 100% no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) 194px 0 / 8px 100% no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) 208px 0 / 4px 100% no-repeat;
+}
+.markdown-body > h1:first-child {
+  background:
+    linear-gradient(#22d3e6, #22d3e6) top left / 18px 2px no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) top left / 2px 18px no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) top right / 18px 2px no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) top right / 2px 18px no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) bottom left / 18px 2px no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) bottom left / 2px 18px no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) bottom right / 18px 2px no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) bottom right / 2px 18px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 .5H24M.5 0V24' fill='none' stroke='%231b3640'/%3E%3C/svg%3E") 0 0 / 24px 24px,
+    var(--md2pdf-surface);
+}
+.markdown-body h2 {
+  color: #22d3e6;
+}
+.markdown-body h4 {
+  color: #22d3e6;
+}
+.markdown-body a {
+  color: #22d3e6;
+}
+.markdown-body li ul > li:not(.task-list-item)::before {
+  border-color: #22d3e6;
+}
+.markdown-body ol > li:not(.task-list-item)::before {
+  border: 1px solid #22d3e6;
+  color: #22d3e6;
+}
+/* cyberpunk.css's own later rule of the same weight, which the rule above would now outrank. */
+.markdown-body .footnotes ol > li::before {
+  border: 0;
+  color: var(--md2pdf-accent);
+}
+.markdown-body .task-list-item input {
+  border: 2px solid #22d3e6;
+}
+.markdown-body .task-list-item input:checked {
+  background: #22d3e6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.2l3 3 6-7' fill='none' stroke='%230b0f17' stroke-width='2.4'/%3E%3C/svg%3E") center / 100% no-repeat;
+}
+.markdown-body blockquote {
+  color: #9fe9f2;
+}
+.markdown-body blockquote::before {
+  color: #22d3e6;
+}
+.markdown-body .markdown-alert {
+  --md2pdf-callout: #22d3e6;
+}
+.markdown-body .markdown-alert-tip {
+  --md2pdf-callout: #4fd98a;
+}
+.markdown-body .markdown-alert-important {
+  --md2pdf-callout: #a98bff;
+}
+.markdown-body .markdown-alert-warning {
+  --md2pdf-callout: #f0b93a;
+}
+.markdown-body .markdown-alert-caution {
+  --md2pdf-callout: #ff6b81;
+}
+.markdown-body .markdown-alert-quote {
+  --md2pdf-callout: var(--md2pdf-muted);
+}
+.markdown-body .hljs-keyword,
+.markdown-body .hljs-selector-tag,
+.markdown-body .hljs-literal,
+.markdown-body .hljs-doctag {
+  color: #ff5fa5;
+}
+.markdown-body .hljs-string,
+.markdown-body .hljs-regexp,
+.markdown-body .hljs-addition {
+  color: #4fd98a;
+}
+.markdown-body .hljs-number,
+.markdown-body .hljs-symbol,
+.markdown-body .hljs-bullet {
+  color: #f0b93a;
+}
+.markdown-body .hljs-title,
+.markdown-body .hljs-section,
+.markdown-body .hljs-name {
+  color: #22d3e6;
+}
+.markdown-body .hljs-built_in,
+.markdown-body .hljs-type,
+.markdown-body .hljs-attr,
+.markdown-body .hljs-attribute,
+.markdown-body .hljs-variable,
+.markdown-body .hljs-template-variable {
+  color: #a98bff;
+}
+.markdown-body .hljs-meta,
+.markdown-body .hljs-deletion {
+  color: #ff9a4d;
+}
+.markdown-body th {
+  border-bottom: 1px solid #22d3e6;
+  color: #22d3e6;
+}
+.markdown-body hr {
+  background:
+    linear-gradient(#22d3e6, #22d3e6) 0 0 / calc(100% - 72px) 100% no-repeat,
+    linear-gradient(var(--md2pdf-accent), var(--md2pdf-accent)) right 38px top 0 / 28px 100% no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) right 24px top 0 / 8px 100% no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) right 10px top 0 / 8px 100% no-repeat,
+    linear-gradient(#22d3e6, #22d3e6) right 0 top 0 / 4px 100% no-repeat;
+}
+
+/* The lime marker and the warning callout's yellow bar keep their colors, so the text on them
+   stays dark. */
+.markdown-body mark {
+  color: #10151c;
+}
+.markdown-body .markdown-alert-warning .markdown-alert-title {
+  color: #10151c;
+}
