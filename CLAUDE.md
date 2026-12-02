@@ -1,6 +1,6 @@
 # md2pdf
 
-The Markdown renderer, styles and macOS CLI behind md2pdf.me, published to npm as `@threepenny/md2pdf`. The README covers usage, embedding and development. `npm test` runs the end-to-end tests and needs Google Chrome; `npm run demo` serves the embedding demo on port 3900.
+The Markdown renderer, styles and macOS CLI behind md2pdf.me, published to npm as `@threepenny/md2pdf`. The README covers usage, embedding and development. `npm test` runs the end-to-end tests and needs Google Chrome; `npm run demo` serves the embedding demo on port 3900, and `npm run print-test -- <style>` a style's print test pages on 3901.
 
 ## Roadmap
 
