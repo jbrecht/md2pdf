@@ -1,0 +1,35 @@
+/* Cyberpunk's themed paper when printing: the paper color to the edges of every page, and the
+   running header and footer in the dark paper's colors. Load after ../../print/cyberpunk.css and
+   ../cyberpunk.css. Only Chrome paints a background set on @page. */
+
+/* @page, its margin boxes and the root don't see the document's variables, so these repeat
+   ../cyberpunk.css's background, teal, muted and accent. */
+@page {
+  background: #0b0f17;
+  @top-left {
+    border-bottom: 0.75pt solid #22d3e6;
+    color: #8d9bab;
+  }
+  @top-center {
+    border-bottom: 0.75pt solid #22d3e6;
+  }
+  @top-right {
+    border-bottom: 0.75pt solid #22d3e6;
+    color: #ff4d9a;
+  }
+  @bottom-left {
+    border-top: 0.75pt solid #22d3e6;
+    color: #8d9bab;
+  }
+  @bottom-center {
+    border-top: 0.75pt solid #22d3e6;
+  }
+  @bottom-right {
+    border-top: 0.75pt solid #22d3e6;
+    color: #8d9bab;
+  }
+}
+html,
+body {
+  background: #0b0f17;
+}

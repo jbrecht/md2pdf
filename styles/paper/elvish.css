@@ -1,0 +1,9 @@
+/* Elvish's themed paper: a pale green-grey in place of white. Load after ../elvish.css, and when
+   printing load print/elvish.css as well. */
+
+/* :where() keeps these as easy to override as elvish.css's own defaults; coming later, they win
+   over those. */
+:where(.markdown-body) {
+  --md2pdf-background: #f1f3ec;
+  --md2pdf-surface: #e3e8dd;
+}
