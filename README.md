@@ -101,7 +101,7 @@ Styles are registered in the `STYLES` map in `bin/md2pdf.js`; each is a list of 
 
 Register it in `STYLES` and add its page margin to `pageMargins` in `lib/styles.js`, and it's available to `-s` and `set-style.sh`. Use `md2pdf --html` to get the intermediate HTML for tweaking in a browser. For one-off tweaks, `--css` is enough.
 
-`test/fixtures/sample.md` has the elements a style needs to handle: headings, lists, tables, code, block quotes, footnotes, images, math and a diagram; `test/fixtures/callouts.md` has the callouts. Check a style against them with `bin/md2pdf.js -s <name> test/fixtures/sample.md` (each PDF lands beside its Markdown; `*.pdf` is ignored). Its `mermaid` block prints as code here; md2pdf.me draws it as a diagram, so check diagrams there.
+`test/fixtures/sample.md` has the elements a style needs to handle: headings, lists, tables, code, block quotes, footnotes, images, math and a diagram; `test/fixtures/callouts.md` has the callouts. Check a style against them with `bin/md2pdf.js -s <name> test/fixtures/sample.md` (each PDF lands beside its Markdown; `*.pdf` is ignored). Its `mermaid` block prints as code here; md2pdf.me draws it as a diagram, so check diagrams there. To check how it prints from each browser's own print dialog, run `npm run print-test -- <name>` (see [Development](#development)).
 
 A style can bundle fonts, so it looks the same on every computer:
 
@@ -239,7 +239,10 @@ For Markdown you didn't write, render with `html: false` and an `idPrefix`, as i
 npm install
 npm test      # end-to-end tests against test/fixtures
 npm run demo  # the embedding demo, at http://localhost:3900/demo/
+npm run print-test -- elvish  # a style's print test pages, at http://127.0.0.1:3901/elvish/
 ```
+
+`npm run print-test` serves test pages to print from Chrome's, Safari's and Firefox's own print dialogs, as md2pdf.me's readers print. Each page links its style's screen and print CSS and KaTeX's, and has the running header's title set, for four documents in `test/fixtures`: `sample.md`, `callouts.md`, `edge-cases.md` and `untitled.md`, which has no title and runs to at least three pages. Name a style to get the list of its pages, which links to a list of every style's. The pages are built when they're loaded, so a change to a style or a fixture shows on reload, and nothing is written to disk. The server listens on 127.0.0.1:3901 only, and won't start while anything else answers on that port.
 
 The tests are in `test/*.test.js`, one file per area, and `npm test` runs the files several at once. While working on one area, run its file alone: `node --test test/fonts.test.js`.
 
