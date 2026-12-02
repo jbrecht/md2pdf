@@ -1,0 +1,17 @@
+/* A style with options, for test/style-options.test.js: no shipped style had one when the options were added. */
+:where(.markdown-body) {
+  --sampler-font: Georgia, serif;
+  --sampler-ink: rgb(40, 30, 20);
+  font-family: var(--sampler-font);
+  color: var(--sampler-ink);
+}
+:where(.markdown-body[data-md2pdf-option-hand="copperplate"]) {
+  --sampler-font: "Snell Roundhand", cursive;
+  --sampler-ink: rgb(20, 30, 90);
+}
+:where(.markdown-body[data-md2pdf-option-hand="scrawl"]) {
+  --sampler-font: "Marker Felt", fantasy;
+}
+:where(.markdown-body[data-md2pdf-option-seal="star"]) h1::before {
+  content: "★ ";
+}

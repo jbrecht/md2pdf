@@ -14,6 +14,8 @@ import { buildDocument, createRenderer, titleOf } from '../lib/render.js';
 import { fitFormulas, fitTables } from '../lib/fit.js';
 import { rewriteUrls, splitImports } from '../lib/css.js';
 import { PAPER, isPageSize } from '../lib/page-size.js';
+import { optionFiles, resolveOptions } from '../lib/styles.js';
+import { describeChosen, optionLines, parsePairs, rememberOptions, storedOptions } from '../lib/cli-options.js';
 
 const require = createRequire(import.meta.url);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -68,7 +70,7 @@ const CONFIG_PATH =
 const CHROME_APPS = ['Google Chrome', 'Chromium', 'Microsoft Edge', 'Brave Browser', 'Google Chrome Canary'];
 
 const usage = (defaultStyle) => `Usage: md2pdf [options] <file.md>...
-       md2pdf --set-style <name>
+       md2pdf --set-style <name> [--option <name>=<choice>]...
        md2pdf --list-styles
 
 Converts each Markdown file to a PDF saved next to it.
@@ -76,12 +78,15 @@ Converts each Markdown file to a PDF saved next to it.
 Options:
   -o, --output <file>    Output path (only with a single input file)
   -s, --style <name>     Style to use (${Object.keys(STYLES).join(', ')}; default: ${defaultStyle})
+      --option <name>=<choice>
+                         One of the style's own choices (--list-styles shows them); repeatable
       --css <file>       Extra CSS file applied after the style
   -p, --page-size <size> Letter, A4, Legal, "A4 landscape", "5in 8in", ... (default: Letter)
       --open             Open the PDF when done
       --html             Also write the intermediate .html (for debugging styles)
-      --set-style <name> Make <name> the default style (also used by the Finder Quick Action)
-      --list-styles      List styles, marking the default
+      --set-style <name> Make <name> the default style (also used by the Finder Quick Action);
+                         with --option, also remember those choices for that style
+      --list-styles      List styles and their options, marking the default
   -h, --help             Show this help
 
 Environment:
@@ -151,13 +156,19 @@ function readCss(file) {
   });
 }
 
-function buildHtml({ markdown, title, baseDir, style, extraCss, pageSize }) {
+function buildHtml({ markdown, title, baseDir, style, styleOptions, extraCss, pageSize }) {
   const bodyHtml = createRenderer({ hljs, ...(katex && { math: { katex } }) }).render(markdown);
   const math = /<eqn?>/.test(bodyHtml) ? [readCss(MATH_CSS) + EQUATION_NUMBERS] : [];
   // An @import counts only before every other rule, so the --css file's @imports lead the page's CSS: the
   // style then wins ties with the rules they import, while the file's own rules still follow the style.
   const extra = extraCss ? splitImports(readCss(extraCss)) : null;
-  const css = [...(extra ? extra.head : []), ...STYLES[style].map(readCss), ...math, ...(extra ? [extra.rest] : [])].join('\n');
+  // A chosen option's own stylesheets follow the style file of their kind: the on-screen ones go before the
+  // style's print file, which is the last of its files, and the print ones after it. A page that embeds the
+  // style without its print file then has the same rules in the same order.
+  const chosenFiles = optionFiles(style, styleOptions);
+  const own = (files) => files.map((file) => join(ROOT, 'styles', file));
+  const styleCss = [...STYLES[style].slice(0, -1), ...own(chosenFiles.css), STYLES[style].at(-1), ...own(chosenFiles.printCss)];
+  const css = [...(extra ? extra.head : []), ...styleCss.map(readCss), ...math, ...(extra ? [extra.rest] : [])].join('\n');
   const loadFonts = `() => document.fonts.forEach((f) => f.load().catch(() => {}))`;
   // Once its fonts have loaded, a displayed formula wider than the column shrinks to fit. It fits whatever
   // column it ends up in, so the printed page needs no second run. Then a table wider than the printed page
@@ -168,6 +179,7 @@ function buildHtml({ markdown, title, baseDir, style, extraCss, pageSize }) {
     title,
     css,
     pageSize,
+    options: styleOptions,
     // <base> makes relative image/link paths resolve against the Markdown file's folder.
     // Chrome loads a font used only in a page header or footer too late for the PDF, so start every
     // declared font loading now; the PDF waits for those loads with the rest of the page. An imported
@@ -388,6 +400,7 @@ async function convert(input, opts, chrome, written, inputs) {
     title,
     baseDir: dirname(inputPath),
     style: opts.style,
+    styleOptions: opts.styleOptions,
     extraCss: opts.css && resolve(opts.css),
     pageSize: opts['page-size'],
   });
@@ -420,6 +433,7 @@ async function main() {
       options: {
         output: { type: 'string', short: 'o' },
         style: { type: 'string', short: 's' },
+        option: { type: 'string', multiple: true },
         css: { type: 'string' },
         'page-size': { type: 'string', short: 'p', default: 'Letter' },
         open: { type: 'boolean' },
@@ -437,14 +451,37 @@ async function main() {
   const config = readConfig();
   const defaultStyle = isStyle(config.style) ? config.style : FALLBACK_STYLE;
 
+  // An --option the style doesn't offer ends the run; one the config remembers only warns, as a style does.
+  const badOption = (err) => {
+    console.error(`md2pdf: ${err.message}`);
+    process.exit(2);
+  };
+  let chosen;
+  try {
+    chosen = parsePairs(opts.option ?? []);
+  } catch (err) {
+    badOption(err);
+  }
+
   if (opts['set-style'] !== undefined) {
-    if (!isStyle(opts['set-style'])) unknownStyle(opts['set-style']);
-    writeConfig({ ...config, style: opts['set-style'] });
-    console.log(`Default style is now "${opts['set-style']}".`);
+    const style = opts['set-style'];
+    if (!isStyle(style)) unknownStyle(style);
+    let next;
+    try {
+      next = rememberOptions({ ...config, style }, style, chosen);
+    } catch (err) {
+      badOption(err);
+    }
+    writeConfig(next);
+    const remembered = describeChosen(storedOptions(next, style).chosen);
+    console.log(`Default style is now "${style}"${remembered ? ` (${remembered})` : ''}.`);
     process.exit(0);
   }
   if (opts['list-styles']) {
-    for (const name of Object.keys(STYLES)) console.log(`${name === defaultStyle ? '*' : ' '} ${name}`);
+    for (const name of Object.keys(STYLES)) {
+      console.log(`${name === defaultStyle ? '*' : ' '} ${name}`);
+      for (const line of optionLines(name, config)) console.log(line);
+    }
     process.exit(0);
   }
   if (opts.help || files.length === 0) {
@@ -456,6 +493,13 @@ async function main() {
   }
   opts.style ??= defaultStyle;
   if (!isStyle(opts.style)) unknownStyle(opts.style);
+  const stored = storedOptions(config, opts.style);
+  for (const warning of stored.warnings) console.error(`md2pdf: ${warning}`);
+  try {
+    opts.styleOptions = resolveOptions(opts.style, { ...stored.chosen, ...chosen });
+  } catch (err) {
+    badOption(err);
+  }
   if (!isPageSize(opts['page-size'])) {
     console.error(`md2pdf: unknown page size "${opts['page-size']}". Use one of ${PAPER.join(', ')}, alone or with "landscape", or a width and height such as "5in 8in"`);
     process.exit(2);

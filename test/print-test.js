@@ -32,10 +32,11 @@ const listed = spawnSync(process.execPath, [join(ROOT, 'bin', 'md2pdf.js'), '--l
   env: { ...process.env, MD2PDF_CONFIG: join(ROOT, '.no-config.json') },
 });
 if (listed.status !== 0) throw new Error(`print-test: md2pdf --list-styles failed: ${listed.stderr}`);
+// A style's line is a marker, a space and its name; the lines under it list its options.
 export const STYLES = listed.stdout
   .split('\n')
-  .map((line) => line.slice(2).trim())
-  .filter(Boolean);
+  .filter((line) => /^. \S+$/.test(line))
+  .map((line) => line.slice(2));
 
 // The only folders served, each under its URL path.
 const SERVED = {

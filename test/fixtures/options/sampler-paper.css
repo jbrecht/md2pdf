@@ -1,0 +1,4 @@
+/* The sampler style's aged paper: a choice that loads stylesheets of its own. */
+:where(.markdown-body) {
+  background: rgb(244, 236, 216);
+}
