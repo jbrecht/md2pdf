@@ -280,7 +280,13 @@ test('the CLI refuses an option the style does not offer, and a malformed one', 
   rmSync(CONFIG, { force: true });
   let r = run('-s', 'classic', '--option', 'hand=quill', join(dir, 'sample.md'));
   assert.equal(r.status, 2);
-  assert.equal(r.stderr, 'md2pdf: style "classic" has no options\n');
+  assert.equal(r.stderr, 'md2pdf: style "classic" has no options. Styles with that option: letter\n');
+  r = run('-s', 'letter', '--option', 'hand=italic', join(dir, 'sample.md'));
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, 'md2pdf: style "letter" has no "italic" for its hand option. Choices: quill, copperplate, cursive, round, scrawl, print\n');
+  r = run('-s', 'letter', '--option', 'ink=blue', join(dir, 'sample.md'));
+  assert.equal(r.status, 2);
+  assert.equal(r.stderr, 'md2pdf: style "letter" has no option "ink". Its options: hand\n');
   r = run('-s', 'classic', '--option', '__proto__=x', join(dir, 'sample.md'));
   assert.equal(r.status, 2);
   assert.equal(r.stderr, 'md2pdf: style "classic" has no options\n');
@@ -289,8 +295,49 @@ test('the CLI refuses an option the style does not offer, and a malformed one', 
   assert.equal(r.stderr, 'md2pdf: --option takes <name>=<choice>, not "hand"\n');
   r = run('--set-style', 'classic', '--option', 'hand=quill');
   assert.equal(r.status, 2);
-  assert.equal(r.stderr, 'md2pdf: style "classic" has no options\n');
+  assert.equal(r.stderr, 'md2pdf: style "classic" has no options. Styles with that option: letter\n');
   assert.throws(() => readFileSync(CONFIG), { code: 'ENOENT' });
+});
+
+test('the CLI prints with a chosen option, remembers one for its style and lists it', () => {
+  const dir = workspace();
+  rmSync(CONFIG, { force: true });
+  // The document's own element: a style's comments can show one too.
+  const article = () => readFileSync(join(dir, 'sample.html'), 'utf8').split('<body>')[1].match(/<article[^>]*>/)[0];
+  try {
+    let r = run('--html', '-s', 'letter', '--option', 'hand=copperplate', join(dir, 'sample.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(article(), '<article class="markdown-body" data-md2pdf-option-hand="copperplate">');
+    // The default choice writes nothing, and neither does naming none.
+    run('--html', '-s', 'letter', '--option', 'hand=quill', join(dir, 'sample.md'));
+    assert.equal(article(), '<article class="markdown-body">');
+    run('--html', '-s', 'letter', join(dir, 'sample.md'));
+    assert.equal(article(), '<article class="markdown-body">');
+
+    // Remembered with the style, used whenever that style is, and by no other.
+    r = run('--set-style', 'letter', '--option', 'hand=scrawl');
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, 'Default style is now "letter" (hand: scrawl).\n');
+    assert.deepEqual(JSON.parse(readFileSync(CONFIG, 'utf8')), { style: 'letter', options: { letter: { hand: 'scrawl' } } });
+    assert.match(run('--list-styles').stdout, /^\* letter\n {6}hand: quill \(default\), copperplate, cursive, round, scrawl, print; set to scrawl$/m);
+    run('--html', join(dir, 'sample.md'));
+    assert.equal(article(), '<article class="markdown-body" data-md2pdf-option-hand="scrawl">');
+    r = run('--html', '-s', 'classic', join(dir, 'sample.md'));
+    assert.equal(r.stderr, '');
+    assert.equal(article(), '<article class="markdown-body">');
+    // --option wins over the remembered choice for one conversion, the default included.
+    run('--html', '--option', 'hand=print', join(dir, 'sample.md'));
+    assert.equal(article(), '<article class="markdown-body" data-md2pdf-option-hand="print">');
+    run('--html', '--option', 'hand=quill', join(dir, 'sample.md'));
+    assert.equal(article(), '<article class="markdown-body">');
+    // Switching styles keeps it for later; setting the default forgets it.
+    run('--set-style', 'classic');
+    assert.deepEqual(JSON.parse(readFileSync(CONFIG, 'utf8')), { style: 'classic', options: { letter: { hand: 'scrawl' } } });
+    run('--set-style', 'letter', '--option', 'hand=quill');
+    assert.deepEqual(JSON.parse(readFileSync(CONFIG, 'utf8')), { style: 'letter' });
+  } finally {
+    rmSync(CONFIG, { force: true });
+  }
 });
 
 test('a config that remembers an option the style lacks still converts, with a warning', () => {

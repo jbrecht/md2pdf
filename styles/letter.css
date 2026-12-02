@@ -1,0 +1,660 @@
+/* Letter: a handwritten letter, for a handout a character wrote. The whole page is in one hand, in ink on
+   white paper, ragged at the right. A # is the salutation ("Dearest Mirabel,") and an italic line right
+   after it the place and date, set to the right; paragraphs are the body, their first lines indented; a
+   ## is the signature, on the right over a pen stroke; a ### is a label that runs into the paragraph after
+   it ("P.S."), with a wide gap above. The `hand` option chooses the handwriting; each hand brings its own
+   size, line spacing and ink. No page background: the paper stays white up to its edges. */
+
+/* Variables a page can override, on .markdown-body itself: for all its documents, or for one with
+   <article class="markdown-body" style="--md2pdf-font-size: 13pt">. A value set on :root or another
+   ancestor doesn't reach the document. :where() gives these defaults no specificity, so the page's
+   rule wins wherever it comes. Every style uses the same names. */
+:where(.markdown-body) {
+  /* Size and spacing. --md2pdf-font-size is the body text size, an absolute length such as 12pt or
+     16px; headings and smaller text scale with it. A hand sets its own, since the faces differ in how
+     large they draw. --md2pdf-leading scales each line height's excess over 1, and --md2pdf-space the
+     vertical gaps between blocks; both are 1 as designed. */
+  --md2pdf-font-size: 18.5pt;
+  --md2pdf-leading: 1;
+  --md2pdf-space: 1;
+  /* Colors: --md2pdf-background the document's background; --md2pdf-accent the ink: all the writing,
+     unless --md2pdf-text is set too; --md2pdf-text the writing; --md2pdf-muted footnotes and the
+     smallest headings; --md2pdf-rule the lines ruled in tables and around code; --md2pdf-surface the
+     inside of code. */
+  --md2pdf-background: #fff;
+  --md2pdf-accent: #4a2f1b;
+  --md2pdf-text: var(--md2pdf-accent);
+  --md2pdf-muted: #7a5f4a;
+  --md2pdf-rule: #b9a593;
+  --md2pdf-surface: #fff;
+  /* Fonts: --md2pdf-font the hand, --md2pdf-heading-font the salutation and the signature (the same
+     hand), --md2pdf-code-font code, which is typed. */
+  --md2pdf-font: "md2pdf Italianno", "Snell Roundhand", "Apple Chancery", cursive;
+  --md2pdf-heading-font: var(--md2pdf-font);
+  --md2pdf-code-font: "md2pdf Courier Prime", "Courier New", Courier, monospace;
+}
+
+/* What a hand sets beside the variables above: --letter-designed, its designed text size in points as a
+   bare number, which the style's other measurements scale from; and --letter-lead, its line height's
+   excess over 1 at the designed leading. */
+:where(.markdown-body) {
+  --letter-designed: 18.5;
+  --letter-lead: 0.3;
+}
+
+/* The hands. The default, quill, is the rules above: Italianno, a chancery italic cut with a broad nib,
+   in sepia. Each of the others sets its face, its size (they draw at very different sizes for the same
+   point size), its line spacing and its ink. lib/styles.js lists them for the `hand` option. */
+:where(.markdown-body[data-md2pdf-option-hand="copperplate"]) {
+  --md2pdf-font: "md2pdf Pinyon Script", "Snell Roundhand", cursive;
+  --md2pdf-font-size: 15pt;
+  --letter-designed: 15;
+  --letter-lead: 0.6;
+}
+:where(.markdown-body[data-md2pdf-option-hand="cursive"]) {
+  --md2pdf-font: "md2pdf La Belle Aurore", "Bradley Hand", cursive;
+  --md2pdf-font-size: 11.5pt;
+  --letter-designed: 11.5;
+  --letter-lead: 0.9;
+}
+:where(.markdown-body[data-md2pdf-option-hand="round"]) {
+  --md2pdf-font: "md2pdf Dawning of a New Day", "Bradley Hand", cursive;
+  --md2pdf-font-size: 14.5pt;
+  --letter-designed: 14.5;
+  --letter-lead: 0.65;
+  --md2pdf-accent: #1f2f5c;
+  --md2pdf-muted: #55618a;
+  --md2pdf-rule: #aab1c9;
+}
+:where(.markdown-body[data-md2pdf-option-hand="scrawl"]) {
+  --md2pdf-font: "md2pdf Zeyada", "Bradley Hand", cursive;
+  --md2pdf-font-size: 13pt;
+  --letter-designed: 13;
+  --letter-lead: 0.75;
+  --md2pdf-accent: #1f2f5c;
+  --md2pdf-muted: #55618a;
+  --md2pdf-rule: #aab1c9;
+}
+:where(.markdown-body[data-md2pdf-option-hand="print"]) {
+  --md2pdf-font: "md2pdf Reenie Beanie", "Marker Felt", cursive;
+  --md2pdf-font-size: 13.5pt;
+  --letter-designed: 13.5;
+  --letter-lead: 0.6;
+  --md2pdf-accent: #1f2f5c;
+  --md2pdf-muted: #55618a;
+  --md2pdf-rule: #aab1c9;
+}
+
+/* Italianno (the Italianno Project Authors), Pinyon Script (the Pinyon Project Authors), La Belle Aurore,
+   Dawning of a New Day and Zeyada (Kimberly Geswein), Reenie Beanie (James Grieshaber) and Courier Prime
+   (Alan Dague-Greene), all under the SIL Open Font License; each licence is in fonts/<family>/OFL.txt.
+   Their latin subsets cover English and Western European languages; other letters come from the
+   fallbacks. Each hand has one weight and no italic. A browser would fake a bold by thickening the
+   letters, which Safari does by drawing each several times, putting the text in the PDF several times,
+   so bold and italic in a hand are underlined and never faked. */
+@font-face {
+  font-family: "md2pdf Italianno";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/italianno/italianno-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Pinyon Script";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/pinyon-script/pinyon-script-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf La Belle Aurore";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/la-belle-aurore/la-belle-aurore-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Dawning of a New Day";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/dawning-of-a-new-day/dawning-of-a-new-day-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Zeyada";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/zeyada/zeyada-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Reenie Beanie";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/reenie-beanie/reenie-beanie-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Courier Prime";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/courier-prime/courier-prime-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Courier Prime";
+  font-weight: 400;
+  font-style: italic;
+  src: url("fonts/courier-prime/courier-prime-latin-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Courier Prime";
+  font-weight: 700;
+  font-style: normal;
+  src: url("fonts/courier-prime/courier-prime-latin-700-normal.woff2") format("woff2");
+}
+
+.markdown-body {
+  /* One point at the hand's designed size: the design's measurements are in these, so they scale with
+     the text. --letter-line is one line of writing at the designed leading, the unit of the larger gaps. */
+  --letter-pt: calc(var(--md2pdf-font-size) / var(--letter-designed));
+  --letter-line: calc(var(--md2pdf-font-size) * (1 + var(--letter-lead)));
+  font-family: var(--md2pdf-font);
+  background: var(--md2pdf-background);
+  font-size: var(--md2pdf-font-size);
+  line-height: calc(1 + var(--letter-lead) * var(--md2pdf-leading));
+  color: var(--md2pdf-text);
+  /* A long web address wraps at the margin instead of making Chrome shrink the page to fit it. */
+  overflow-wrap: break-word;
+  /* Whether a long address may break anywhere, set beside each text-align: only in justified text. */
+  --md2pdf-address-break: normal;
+  font-kerning: normal;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Paragraphs run on with no gap between them, each first line indented, as a letter's do; inside lists,
+   quotes, callouts, tables and footnotes they start at the margin. */
+.markdown-body p {
+  margin: 0 0 calc(2 * var(--letter-pt) * var(--md2pdf-space));
+  text-indent: 1.6em;
+  text-align: left;
+  /* No text-wrap: pretty: a writer fills each line, and Safari's evens the lines out by ending them early. */
+  hyphens: manual;
+  orphans: 2;
+  widows: 2;
+}
+.markdown-body :is(li, blockquote, .markdown-alert, td, th, .footnotes) p {
+  text-indent: 0;
+  margin-bottom: calc(5 * var(--letter-pt) * var(--md2pdf-space));
+}
+
+/* A hand has no bold and no italic: both are underlined, the way a writer stresses a word. */
+.markdown-body strong,
+.markdown-body b,
+.markdown-body em,
+.markdown-body i {
+  font-weight: inherit;
+  font-style: normal;
+  text-decoration: underline;
+  text-decoration-thickness: 0.045em;
+  text-underline-offset: 0.14em;
+}
+/* Words struck out with the pen. */
+.markdown-body s,
+.markdown-body del {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.04em;
+}
+
+/* Headings */
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  font-weight: 400;
+  line-height: calc(1 + var(--letter-lead) * var(--md2pdf-leading));
+  text-align: left;
+  hyphens: manual;
+  break-after: avoid;
+}
+.markdown-body h1,
+.markdown-body h2 {
+  font-family: var(--md2pdf-heading-font);
+}
+/* A heading is as heavy as the hand, and nothing in one is faked bold. */
+.markdown-body :is(h1, h2, h3, h4, h5, h6, th, .markdown-alert-title) :is(strong, b, .footnote-ref a) {
+  font-weight: inherit;
+}
+
+/* A #: the salutation, a little larger than the writing. */
+.markdown-body h1 {
+  font-size: 1.3em;
+  line-height: calc(1 + 0.75 * var(--letter-lead) * var(--md2pdf-leading));
+  margin: calc(1.2 * var(--letter-line) * var(--md2pdf-space)) 0 calc(3 * var(--letter-pt) * var(--md2pdf-space));
+}
+
+/* The place and date: an italic line right after the salutation, at the right, with a blank line before
+   the body. */
+.markdown-body > h1 + p.markdown-italic-line {
+  margin: 0 0 calc(0.8 * var(--letter-line) * var(--md2pdf-space));
+  /* Room for the last letter's stroke, which reaches past its own width. */
+  padding-right: 0.3em;
+  text-indent: 0;
+  text-align: right;
+}
+.markdown-body > h1 + p.markdown-italic-line :is(em, i) {
+  text-decoration: none;
+}
+/* With no date, the salutation keeps that blank line itself. */
+.markdown-body > h1:not(:has(+ p.markdown-italic-line)) {
+  margin-bottom: calc(0.6 * var(--letter-line) * var(--md2pdf-space));
+}
+
+/* A ##: the signature, large, at the right, over a stroke of the pen that thins at both ends. The stroke
+   is a border on a box with a curved lower edge. */
+.markdown-body h2 {
+  width: fit-content;
+  max-width: 100%;
+  margin: calc(0.9 * var(--letter-line) * var(--md2pdf-space)) 1.2em calc(4 * var(--letter-pt) * var(--md2pdf-space)) auto;
+  font-size: 1.5em;
+  line-height: calc(1 + 0.6 * var(--letter-lead) * var(--md2pdf-leading));
+  text-align: right;
+  break-inside: avoid;
+}
+.markdown-body h2::after {
+  content: "";
+  display: block;
+  height: 0.16em;
+  margin: 0 -0.5em 0 0.3em;
+  border-bottom: 0.05em solid currentColor;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+
+/* A ###: a label that runs into the paragraph after it ("P.S."), a wide gap below what came before. The
+   label and its paragraph share a line, so the gap is the label's own top margin. */
+.markdown-body h3 {
+  display: inline-block;
+  margin: calc(1.9 * var(--letter-line) * var(--md2pdf-space)) 0.45em 0 0;
+  font-size: 1em;
+  vertical-align: baseline;
+}
+.markdown-body h3 + p {
+  display: inline;
+}
+/* What follows that paragraph starts on a line of its own. */
+.markdown-body h3 + p::after {
+  content: "";
+  display: block;
+  margin-bottom: calc(2 * var(--letter-pt) * var(--md2pdf-space));
+}
+
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  font-size: 1em;
+  margin: calc(0.7 * var(--letter-line) * var(--md2pdf-space)) 0 calc(2 * var(--letter-pt) * var(--md2pdf-space));
+  text-decoration: underline;
+  text-decoration-thickness: 0.045em;
+  text-underline-offset: 0.14em;
+}
+.markdown-body h5,
+.markdown-body h6 {
+  font-size: 0.9em;
+}
+.markdown-body h6 {
+  color: var(--md2pdf-muted);
+}
+
+/* A heading inside a quote, callout or list is only a line of larger writing. */
+.markdown-body :is(blockquote, .markdown-alert, li) :is(h1, h2, h3) {
+  display: block;
+  width: auto;
+  margin: calc(4 * var(--letter-pt) * var(--md2pdf-space)) 0;
+  font-size: 1.15em;
+  text-align: left;
+}
+.markdown-body :is(blockquote, .markdown-alert, li) h2::after {
+  content: none;
+}
+.markdown-body :is(blockquote, .markdown-alert, li) h3 + p {
+  display: block;
+}
+.markdown-body :is(blockquote, .markdown-alert, li) h3 + p::after {
+  content: none;
+}
+
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+
+/* Links: in ink, thinly underlined. */
+
+.markdown-body a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 0.03em;
+  text-underline-offset: 0.14em;
+  hyphens: manual;
+}
+.markdown-body a.header-anchor {
+  display: none;
+}
+.markdown-body a.markdown-address {
+  word-break: var(--md2pdf-address-break);
+}
+
+/* Lists: a dash for each item, a dot in a nested list; numbers, then letters, then roman numerals.
+   Safari ignores a marker's content and prints its list style, so the style is set too. */
+
+.markdown-body ul,
+.markdown-body ol {
+  margin: calc(4 * var(--letter-pt) * var(--md2pdf-space)) 0 calc(6 * var(--letter-pt) * var(--md2pdf-space));
+  padding-left: 1.9em;
+  text-align: left;
+}
+.markdown-body ul {
+  list-style-type: "\2013";
+}
+.markdown-body li ul {
+  list-style-type: "\00b7";
+}
+.markdown-body ol {
+  list-style-type: decimal;
+}
+.markdown-body li ol {
+  list-style-type: lower-alpha;
+}
+.markdown-body li li ol {
+  list-style-type: lower-roman;
+}
+/* The gap after a dash is the item's padding: a space in the marker is a different width in each hand. */
+.markdown-body li {
+  margin: 0;
+  padding-left: 0.45em;
+}
+.markdown-body li > ul,
+.markdown-body li > ol {
+  margin: 0;
+}
+.markdown-body .task-list-item {
+  list-style: none;
+}
+.markdown-body .task-list-item::marker {
+  content: none;
+}
+/* Boxes drawn here at the browser's size: its own are greyed out, as they're disabled. */
+.markdown-body .task-list-item input {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin: 0 0.5em 0.1em -1.5em;
+  vertical-align: middle;
+  border: 1.1px solid var(--md2pdf-text);
+  border-radius: 1px;
+  background: var(--md2pdf-background);
+}
+.markdown-body .task-list-item input:checked {
+  background: var(--md2pdf-text) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.2l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E") center / 100% no-repeat;
+}
+
+/* Quotes: a passage copied out, set in from both margins. */
+
+.markdown-body blockquote {
+  margin: calc(8 * var(--letter-pt) * var(--md2pdf-space)) 2.2em calc(8 * var(--letter-pt) * var(--md2pdf-space)) 3.4em;
+  padding: 0;
+}
+.markdown-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* Callouts (GitHub alerts and Obsidian callouts): a box ruled in ink, its title underlined; each kind in
+   an ink of its own. */
+
+.markdown-body .markdown-alert {
+  --md2pdf-callout: var(--md2pdf-text);
+  margin: calc(10 * var(--letter-pt) * var(--md2pdf-space)) 0;
+  padding: calc(5 * var(--letter-pt)) calc(12 * var(--letter-pt)) calc(7 * var(--letter-pt));
+  border: 0.75pt solid var(--md2pdf-callout);
+  break-inside: avoid;
+}
+.markdown-body .markdown-alert-tip {
+  --md2pdf-callout: #3d5a3a;
+}
+.markdown-body .markdown-alert-important {
+  --md2pdf-callout: #3a4a66;
+}
+.markdown-body .markdown-alert-warning {
+  --md2pdf-callout: #8a4a1c;
+}
+.markdown-body .markdown-alert-caution {
+  --md2pdf-callout: #8f281c;
+}
+.markdown-body .markdown-alert-quote {
+  --md2pdf-callout: var(--md2pdf-muted);
+}
+.markdown-body .markdown-alert-title {
+  color: var(--md2pdf-callout);
+  text-decoration: underline;
+  text-decoration-thickness: 0.045em;
+  text-underline-offset: 0.14em;
+}
+.markdown-body .markdown-alert-title .octicon {
+  margin-right: 0.45em;
+  vertical-align: -0.05em;
+  width: calc(11 * var(--letter-pt));
+  height: calc(11 * var(--letter-pt));
+  fill: currentColor;
+}
+.markdown-body .markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+
+/* Code: typed, in Courier Prime, as a slip pasted into the letter. */
+
+.markdown-body code,
+.markdown-body kbd {
+  font-family: var(--md2pdf-code-font);
+  font-size: calc(10 * var(--letter-pt));
+  font-style: normal;
+  hyphens: manual;
+}
+.markdown-body :not(pre) > code {
+  padding: 0 0.25em;
+  border: 0.75pt solid var(--md2pdf-rule);
+  background: var(--md2pdf-surface);
+}
+.markdown-body kbd {
+  padding: 0 0.3em;
+  border: 0.75pt solid var(--md2pdf-text);
+  border-bottom-width: 1.5pt;
+  background: var(--md2pdf-background);
+}
+.markdown-body pre {
+  margin: calc(8 * var(--letter-pt) * var(--md2pdf-space)) 0 calc(10 * var(--letter-pt) * var(--md2pdf-space));
+  padding: calc(8 * var(--letter-pt)) calc(12 * var(--letter-pt)) calc(9 * var(--letter-pt));
+  border: 0.75pt solid var(--md2pdf-rule);
+  background: var(--md2pdf-surface);
+  font-size: calc(10 * var(--letter-pt));
+  line-height: calc(1 + 0.45 * var(--md2pdf-leading));
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: left;
+  break-inside: avoid;
+}
+.markdown-body pre code {
+  font-size: calc(9.5 * var(--letter-pt));
+}
+/* A highlight.js theme on the host page styles .hljs too; keep code blocks this style's own. */
+.markdown-body pre code.hljs {
+  display: inline;
+  overflow: visible;
+  padding: 0;
+  color: inherit;
+  background: none;
+}
+/* And its tokens: this outranks a theme's token rules, and this style's colors come after it. */
+.markdown-body [class*="hljs-"] {
+  color: inherit;
+  background: none;
+  font-style: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+
+/* Typewriter-ribbon colors. */
+.markdown-body pre {
+  color: #2b2622;
+}
+.markdown-body .hljs-comment,
+.markdown-body .hljs-quote {
+  color: #6f675f;
+  font-style: italic;
+}
+.markdown-body .hljs-keyword,
+.markdown-body .hljs-selector-tag,
+.markdown-body .hljs-literal,
+.markdown-body .hljs-doctag,
+.markdown-body .hljs-meta,
+.markdown-body .hljs-deletion {
+  color: #8f281c;
+}
+.markdown-body .hljs-string,
+.markdown-body .hljs-regexp,
+.markdown-body .hljs-addition {
+  color: #3d5a3a;
+}
+.markdown-body .hljs-number,
+.markdown-body .hljs-symbol,
+.markdown-body .hljs-bullet {
+  color: #8a4a1c;
+}
+.markdown-body .hljs-title,
+.markdown-body .hljs-section,
+.markdown-body .hljs-name {
+  color: #3a4a66;
+}
+.markdown-body .hljs-built_in,
+.markdown-body .hljs-type,
+.markdown-body .hljs-attr,
+.markdown-body .hljs-attribute,
+.markdown-body .hljs-variable,
+.markdown-body .hljs-template-variable {
+  color: #5e3a5c;
+}
+.markdown-body .hljs-emphasis {
+  font-style: italic;
+}
+.markdown-body .hljs-strong {
+  font-weight: bold;
+}
+
+/* Formulas: set at a printed size; at the hand's own size they would tower over the writing. */
+.markdown-body .katex {
+  font-size: calc(12 * var(--letter-pt));
+}
+
+/* Tables: ruled by hand, a line under the headings and between the rows. */
+
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: calc(8 * var(--letter-pt) * var(--md2pdf-space)) 0 calc(10 * var(--letter-pt) * var(--md2pdf-space));
+  font-size: 0.9em;
+}
+.markdown-body th,
+.markdown-body td {
+  padding: 0 0.6em;
+  text-align: left;
+  hyphens: manual;
+}
+.markdown-body th {
+  vertical-align: bottom;
+  border-bottom: 0.9pt solid var(--md2pdf-text);
+  font-weight: 400;
+}
+.markdown-body td {
+  border-bottom: 0.6pt solid var(--md2pdf-rule);
+}
+.markdown-body tr:last-child > td {
+  border-bottom: 0;
+}
+.markdown-body :is(th, td):first-child {
+  padding-left: 0.15em;
+}
+.markdown-body tr {
+  break-inside: avoid;
+}
+
+/* Rules: a short flourish of the pen in the middle of the page, thinning at both ends. */
+
+.markdown-body hr {
+  width: 32%;
+  height: calc(5 * var(--letter-pt));
+  margin: calc(0.5 * var(--letter-line) * var(--md2pdf-space)) auto calc(0.8 * var(--letter-line) * var(--md2pdf-space));
+  border: 0;
+  border-bottom: calc(1 * var(--letter-pt)) solid var(--md2pdf-text);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  background: none;
+  break-inside: avoid;
+}
+
+/* Images: a sketch or a map on the page, with no frame. */
+.markdown-body img {
+  display: block;
+  max-width: 100%;
+  margin: calc(8 * var(--letter-pt) * var(--md2pdf-space)) auto;
+  break-inside: avoid;
+}
+.markdown-body p:has(> img:only-child) {
+  text-indent: 0;
+}
+
+/* Footnotes: smaller, under a ruled line. */
+
+.markdown-body hr.footnotes-sep {
+  display: none;
+}
+.markdown-body .footnotes {
+  margin-top: calc(1.2 * var(--letter-line) * var(--md2pdf-space));
+  padding-top: calc(4 * var(--letter-pt));
+  border-top: 0.75pt solid var(--md2pdf-rule);
+  font-size: 0.8em;
+  color: var(--md2pdf-muted);
+}
+.markdown-body .footnotes ol {
+  /* Room for the numbers, which Safari sets further left than Chrome. */
+  margin: 0;
+  padding-left: 2.2em;
+  list-style-type: decimal;
+}
+.markdown-body .footnote-ref a,
+.markdown-body .footnote-backref {
+  text-decoration: none;
+}
+
+/* A word joiner keeps a footnote mark on the line with the word before it. */
+.markdown-body .footnote-ref::before {
+  content: "\2060";
+}
+
+/* An Obsidian embed (![[Other note]]) that can't be shown: a muted placeholder. */
+.markdown-body .markdown-embed {
+  color: var(--md2pdf-muted);
+}
+
+/* <div class="page-break"></div> starts a new page. The block before it keeps no space below: a letter
+   that fills its page would otherwise push the break onto a page of its own, leaving that page blank. */
+.markdown-body .page-break {
+  break-after: page;
+}
+.markdown-body > :has(+ .page-break) {
+  margin-bottom: 0;
+}
+
+/* Safari's PDFs copy a ligature as the wrong characters ("The" pastes as "!e", "ffi" as "ﬃ"), so it
+   prints without them. An element's own font-feature-settings or `font` shorthand undoes this; set
+   its features with font-variant-* instead. */
+@media print {
+  @supports (font: -apple-system-body) {
+    .markdown-body {
+      font-feature-settings: "liga" 0, "clig" 0;
+    }
+  }
+}

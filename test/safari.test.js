@@ -142,6 +142,7 @@ const SAFARI_TIGHTER = {
   worksheet: { listBox: 2, afterListCode: 2, afterDivListCode: 2, afterSectionListCode: 2, nestedItem: 2 },
   gothic: { afterListCode: 2, afterDivListCode: 2, afterSectionListCode: 2 },
   sandwake: { afterListCode: 2, afterDivListCode: 2, afterSectionListCode: 2 },
+  letter: { afterListCode: 6, afterDivListCode: 6, afterSectionListCode: 6 },
 };
 
 test('Safari prints a collapsed section open in every style (#102)', { skip: !swiftc && 'needs macOS and swiftc' }, () => {
