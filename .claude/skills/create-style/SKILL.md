@@ -73,7 +73,7 @@ Themed styles follow the process John decided on 2026-11-30, recorded as a Decis
 2. **Scope agreed before code.** List every feature in the designer's mockups as *in* (CSS on markup the renderer already produces) or *out* (needs renderer changes, infers meaning from the content, or fights the print engines, as columns did). John approves the list and it goes in the style's issue. Out means out, not later.
 3. **Only the style's own files change:** the files in section 2's table, and a new lesson in this skill's references (section 6). No renderer changes and no edits to other styles.
 4. **Known differences from the mockups are named up front** in the issue and accepted, not filed as bugs.
-5. **A fixed check set:** `sample.md`, `callouts.md` and one document built from the mockups, from the CLI, plus one print per browser. No sweeps, stress documents or new edge-case fixtures.
+5. **A fixed check set:** section 3's three fixtures (`sample.md`, `callouts.md` and the existing `edge-cases.md`) and one document built from the mockups, from the CLI, plus one print per browser. No sweeps or stress documents, and no edge-case fixtures built for the style: `edge-cases.md` is printed as it stands, never added to.
 6. **Two review rounds with John** (the scope list, then the rendered PDFs), one code-review pass, then the PR. Fix only real faults in ordinary documents; anything else is one line under "Known gaps" in the PR body, never an issue.
 7. **After merge, no hunting.** A fault in the style is filed only when it turns up in a real document and is `severity: breaks` or `wrong`.
 
