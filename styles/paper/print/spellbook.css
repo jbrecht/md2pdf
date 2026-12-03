@@ -1,0 +1,13 @@
+/* Spellbook's themed paper when printing: the paper color to the edges of every page. Load after
+   ../../print/spellbook.css and ../spellbook.css. Only Chrome paints a background set on @page. */
+
+/* @page and the root don't see the document's variables, so these repeat ../spellbook.css's
+   --md2pdf-background. */
+@page {
+  background: #f4ecd9;
+}
+
+html,
+body {
+  background: #f4ecd9;
+}

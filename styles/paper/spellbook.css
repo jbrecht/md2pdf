@@ -1,0 +1,10 @@
+/* Spellbook's themed paper: parchment in place of white. Load after ../spellbook.css, and when
+   printing load print/spellbook.css as well. */
+
+/* :where() keeps these as easy to override as spellbook.css's own defaults; coming later, they win
+   over those. */
+:where(.markdown-body) {
+  --md2pdf-background: #f4ecd9;
+  --md2pdf-rule: #a89a78;
+  --md2pdf-surface: #e9dfc6;
+}

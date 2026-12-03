@@ -1,0 +1,685 @@
+/* Spellbook: a leaf from a wizard's working book. White paper, deep indigo ink, a royal violet for the
+   title, headings and drop capital, and star gold for the ornaments: stars over the title and for
+   bullets, and the phases of the moon for a rule. Text is Alegreya, labels are Alegreya SC, and the
+   `lettering` option chooses the face of the title, the # and ## headings and the drop capital (all
+   bundled). */
+
+/* Variables a page can override, on .markdown-body itself: for all its documents, or for one with
+   <article class="markdown-body" style="--md2pdf-font-size: 12pt">. A value set on :root or another
+   ancestor doesn't reach the document. :where() gives these defaults no specificity, so the page's
+   rule wins wherever it comes. Every style uses the same names. */
+:where(.markdown-body) {
+  /* Size and spacing. --md2pdf-font-size is the body text size, an absolute length such as 11.5pt or
+     16px; headings and smaller text scale with it. --md2pdf-leading scales each line height's excess
+     over 1, and --md2pdf-space the vertical gaps between blocks; both are 1 as designed. */
+  --md2pdf-font-size: 11.5pt;
+  --md2pdf-leading: 1;
+  --md2pdf-space: 1;
+  /* Colors: --md2pdf-background the paper; --md2pdf-text body text, tick boxes and key outlines;
+     --md2pdf-muted secondary text: the subtitle, h6, footnotes, the quote callout and embed
+     placeholders; --md2pdf-accent the title, h1, h2, h4, the drop capital, links, quotes, list
+     numerals, table headings and their rule, the bar beside a code block, footnote references and
+     highlighted text;
+     --md2pdf-rule hairlines: under ##, table rows, inline code and code-block borders, the inner
+     frame of callouts and the footnote rule; --md2pdf-surface the background of code. The h3 labels
+     are a dark gold of their own, #7d5f12; the ornaments (stars and moons) keep their own violet,
+     #4a2c82, and star gold, #a9812a; and each callout has its own ink. */
+  --md2pdf-background: #fff;
+  --md2pdf-text: #1e1a33;
+  --md2pdf-muted: #5f5a75;
+  --md2pdf-accent: #4a2c82;
+  --md2pdf-rule: #b7b0d0;
+  --md2pdf-surface: #f1eef8;
+  /* Fonts: --md2pdf-font body text and the smaller headings; --md2pdf-heading-font the title, h1, h2
+     and the drop capital, which the `lettering` option sets; --md2pdf-code-font code and keys. */
+  --md2pdf-font: "md2pdf Alegreya", "Iowan Old Style", Palatino, Georgia, serif;
+  --md2pdf-heading-font: "md2pdf IM Fell English SC", "md2pdf Alegreya SC", "Iowan Old Style", Georgia, serif;
+  --md2pdf-code-font: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+/* What a lettering sets beside the heading font: the sizes of the title and of ##, as multiples of
+   the body text size, since the faces draw at different sizes for the same point size. A later # is
+   0.8 of the title. */
+:where(.markdown-body) {
+  --spellbook-title: 2.4;
+  --spellbook-h2: 1.55;
+}
+
+/* The letterings. The default, printed, is the rules above: IM Fell English SC, the worn small
+   capitals of a seventeenth-century press. lib/styles.js lists them for the `lettering` option. */
+/* Scribe: Kings, a pen-written hand with joined letters. */
+:where(.markdown-body[data-md2pdf-option-lettering="scribe"]) {
+  --md2pdf-heading-font: "md2pdf Kings", "Apple Chancery", "Iowan Old Style", Georgia, serif;
+  --spellbook-title: 2.9;
+  --spellbook-h2: 1.9;
+}
+/* Arcane: FantaisieArtistique, Art Nouveau uncials. */
+:where(.markdown-body[data-md2pdf-option-lettering="arcane"]) {
+  --md2pdf-heading-font: "md2pdf Fantaisie Artistique", "Iowan Old Style", Georgia, serif;
+  --spellbook-title: 2.5;
+  --spellbook-h2: 1.65;
+}
+
+/* Alegreya and Alegreya SC (the Alegreya Project Authors), IM Fell English SC (Igino Marini), Kings
+   (the Kings Project Authors) and FantaisieArtistique (George Williams), all under the SIL Open Font
+   License; each licence is in fonts/<family>/OFL.txt. Their latin subsets cover English and Western
+   European languages; other letters come from the fallbacks. The three heading faces have one weight
+   and no italic each, so nothing set in them is made bold or italic (see Headings). */
+@font-face {
+  font-family: "md2pdf Alegreya";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/alegreya/alegreya-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Alegreya";
+  font-weight: 400;
+  font-style: italic;
+  src: url("fonts/alegreya/alegreya-latin-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Alegreya";
+  font-weight: 700;
+  font-style: normal;
+  src: url("fonts/alegreya/alegreya-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Alegreya";
+  font-weight: 700;
+  font-style: italic;
+  src: url("fonts/alegreya/alegreya-latin-700-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Alegreya SC";
+  font-weight: 500;
+  font-style: normal;
+  src: url("fonts/alegreya-sc/alegreya-sc-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Alegreya SC";
+  font-weight: 700;
+  font-style: normal;
+  src: url("fonts/alegreya-sc/alegreya-sc-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf IM Fell English SC";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/im-fell-english-sc/im-fell-english-sc-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Kings";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/kings/kings-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Fantaisie Artistique";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/fantaisie-artistique/fantaisie-artistique-400-normal.woff2") format("woff2");
+}
+
+.markdown-body {
+  font-family: var(--md2pdf-font);
+  background: var(--md2pdf-background);
+  font-size: var(--md2pdf-font-size);
+  line-height: calc(1 + 0.5 * var(--md2pdf-leading));
+  color: var(--md2pdf-text);
+  /* A long web address wraps at the margin instead of making Chrome shrink the page to fit it. */
+  overflow-wrap: break-word;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.markdown-body p {
+  margin: 0 0 calc(0.7em * var(--md2pdf-space));
+  text-wrap: pretty;
+  orphans: 3;
+  widows: 3;
+}
+
+/* Headings */
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  font-weight: 700;
+  /* Upright even inside an italic quote; h4 and h6 set their own. */
+  font-style: normal;
+  line-height: calc(1 + 0.2 * var(--md2pdf-leading));
+  color: var(--md2pdf-accent);
+  break-after: avoid;
+}
+/* The lettering has one weight and no italic. A browser would fake a bold by thickening the letters,
+   which Safari does by drawing each several times, putting the text in the PDF several times; so
+   bold and italic in a # or ## stay as the heading is. */
+.markdown-body h1,
+.markdown-body h2 {
+  font-family: var(--md2pdf-heading-font);
+  font-weight: 400;
+  text-wrap: balance;
+}
+.markdown-body :is(h1, h2) :is(strong, b, .footnote-ref a) {
+  font-weight: inherit;
+}
+.markdown-body :is(h1, h2) :is(em, i) {
+  font-style: normal;
+}
+/* A later # heading: centred under a single star. */
+.markdown-body h1 {
+  font-size: calc(0.8 * var(--spellbook-title) * var(--md2pdf-font-size));
+  text-align: center;
+  margin: calc(1.1em * var(--md2pdf-space)) 0 calc(0.45em * var(--md2pdf-space));
+  /* The ornament is a block inside the heading; without this a page can break after it. */
+  break-inside: avoid;
+}
+.markdown-body h1::before {
+  content: "";
+  display: block;
+  height: 12px;
+  margin-bottom: calc(0.3em * var(--md2pdf-space));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L6.3 3.7L10 5L6.3 6.3L5 10L3.7 6.3L0 5L3.7 3.7Z' fill='%23a9812a'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
+
+/* The title: the first heading, under a gold star between two small violet ones, on a hairline. */
+.markdown-body > h1:first-child {
+  font-size: calc(var(--spellbook-title) * var(--md2pdf-font-size));
+  margin: 0 0 calc(0.3em * var(--md2pdf-space));
+}
+.markdown-body > h1:first-child::before {
+  height: 22px;
+  margin-bottom: calc(0.25em * var(--md2pdf-space));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 22'%3E%3Cpath d='M0 11H78M142 11H220' stroke='%23a9812a'/%3E%3Cpath d='M110 1L112.6 8.4L120 11L112.6 13.6L110 21L107.4 13.6L100 11L107.4 8.4Z' fill='%23a9812a'/%3E%3Cpath d='M90 7L91.2 9.8L94 11L91.2 12.2L90 15L88.8 12.2L86 11L88.8 9.8ZM130 7L131.2 9.8L134 11L131.2 12.2L130 15L128.8 12.2L126 11L128.8 9.8Z' fill='%234a2c82'/%3E%3C/svg%3E") center / 220px 22px no-repeat;
+}
+/* The subtitle: an italic line right after the title. */
+.markdown-body > h1:first-child + p.markdown-italic-line {
+  margin-bottom: calc(1.3em * var(--md2pdf-space));
+  text-align: center;
+  text-wrap: balance;
+  color: var(--md2pdf-muted);
+}
+
+/* Spell headings: over a hairline. */
+.markdown-body h2 {
+  font-size: calc(var(--spellbook-h2) * var(--md2pdf-font-size));
+  margin: calc(1.05em * var(--md2pdf-space)) 0 calc(0.4em * var(--md2pdf-space));
+  padding-bottom: 0.2em;
+  border-bottom: 0.75pt solid var(--md2pdf-rule);
+}
+
+/* Labels, in gold small capitals. */
+.markdown-body h3 {
+  font-family: "md2pdf Alegreya SC", var(--md2pdf-font);
+  font-size: var(--md2pdf-font-size);
+  font-weight: 500;
+  line-height: calc(1 + 0.4 * var(--md2pdf-leading));
+  letter-spacing: 0.09em;
+  color: #7d5f12;
+  margin: calc(1.2em * var(--md2pdf-space)) 0 calc(0.2em * var(--md2pdf-space));
+}
+.markdown-body h4 {
+  font-size: calc(1.08 * var(--md2pdf-font-size));
+  font-style: italic;
+  margin: calc(1.2em * var(--md2pdf-space)) 0 calc(0.3em * var(--md2pdf-space));
+}
+.markdown-body h5,
+.markdown-body h6 {
+  font-size: var(--md2pdf-font-size);
+  color: var(--md2pdf-text);
+  margin: calc(1.1em * var(--md2pdf-space)) 0 calc(0.3em * var(--md2pdf-space));
+}
+.markdown-body h6 {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--md2pdf-muted);
+}
+
+/* The first paragraph after the title (after its subtitle, when it has one) or after a later #
+   heading opens with a capital sunk three lines, unless it is an italic line or its first element is
+   a link, code or a key: a link's underline would run under the capital. Text before that element
+   doesn't count, so "See [the docs](…)" gets no capital either. flow-root keeps a short paragraph
+   from letting the next block wrap around the capital. Chrome ignores a margin on the sunk letter,
+   so the gap is padding, in body-text units. */
+.markdown-body > h1 + p:not(.markdown-italic-line):not(:has(> a:first-child)):not(:has(> code:first-child)):not(:has(> kbd:first-child)):not(:has(> :first-child > code:first-child)):not(:has(> :first-child > kbd:first-child)),
+.markdown-body > h1:first-child + p.markdown-italic-line + p:not(.markdown-italic-line):not(:has(> a:first-child)):not(:has(> code:first-child)):not(:has(> kbd:first-child)):not(:has(> :first-child > code:first-child)):not(:has(> :first-child > kbd:first-child)) {
+  display: flow-root;
+}
+.markdown-body > h1 + p:not(.markdown-italic-line):not(:has(> a:first-child)):not(:has(> code:first-child)):not(:has(> kbd:first-child)):not(:has(> :first-child > code:first-child)):not(:has(> :first-child > kbd:first-child))::first-letter,
+.markdown-body > h1:first-child + p.markdown-italic-line + p:not(.markdown-italic-line):not(:has(> a:first-child)):not(:has(> code:first-child)):not(:has(> kbd:first-child)):not(:has(> :first-child > code:first-child)):not(:has(> :first-child > kbd:first-child))::first-letter {
+  -webkit-initial-letter: 3;
+  initial-letter: 3;
+  padding-right: calc(0.25 * var(--md2pdf-font-size));
+  font-family: var(--md2pdf-heading-font);
+  font-weight: 400;
+  font-style: normal;
+  color: var(--md2pdf-accent);
+}
+/* Firefox can't sink a letter: a raised capital instead. */
+@supports not ((initial-letter: 3) or (-webkit-initial-letter: 3)) {
+  .markdown-body > h1 + p:not(.markdown-italic-line):not(:has(> a:first-child)):not(:has(> code:first-child)):not(:has(> kbd:first-child)):not(:has(> :first-child > code:first-child)):not(:has(> :first-child > kbd:first-child))::first-letter,
+  .markdown-body > h1:first-child + p.markdown-italic-line + p:not(.markdown-italic-line):not(:has(> a:first-child)):not(:has(> code:first-child)):not(:has(> kbd:first-child)):not(:has(> :first-child > code:first-child)):not(:has(> :first-child > kbd:first-child))::first-letter {
+    font-size: 2.4em;
+    line-height: 1;
+  }
+}
+
+/* Links */
+
+.markdown-body a {
+  color: var(--md2pdf-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 0.5pt;
+  text-underline-offset: 2pt;
+}
+.markdown-body a.header-anchor {
+  display: none;
+}
+/* Code in a link: its box is drawn in the link's color, and as an inline-block it doesn't take the
+   link's underline, which would run through the box. The rest of the link stays underlined. */
+.markdown-body a > code {
+  display: inline-block;
+  /* An inline-block can't shrink below its longest word; these let a long one wrap inside it. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.markdown-body a:has(> code) > code {
+  border-color: currentColor;
+}
+.markdown-body .footnote-ref a {
+  font-weight: 700;
+  color: var(--md2pdf-accent);
+  text-decoration: none;
+}
+
+/* Lists: gold stars for bullets, smaller and violet when nested, and violet numerals. */
+
+.markdown-body ul,
+.markdown-body ol {
+  margin: 0 0 calc(0.7em * var(--md2pdf-space));
+  padding-left: 1.5em;
+}
+.markdown-body ol {
+  padding-left: 1.9em;
+}
+.markdown-body li {
+  margin: calc(0.12em * var(--md2pdf-space)) 0;
+}
+.markdown-body li > ul,
+.markdown-body li > ol {
+  margin: calc(0.12em * var(--md2pdf-space)) 0 0;
+}
+.markdown-body ul {
+  list-style-type: none;
+}
+.markdown-body ul > li {
+  position: relative;
+}
+.markdown-body ul > li:not(.task-list-item)::before {
+  content: "";
+  position: absolute;
+  top: 0.45em;
+  left: -1.25em;
+  width: 0.62em;
+  height: 0.62em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L6.3 3.7L10 5L6.3 6.3L5 10L3.7 6.3L0 5L3.7 3.7Z' fill='%23a9812a'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.markdown-body li ul > li:not(.task-list-item)::before {
+  top: 0.52em;
+  left: -1.2em;
+  width: 0.48em;
+  height: 0.48em;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0L6.3 3.7L10 5L6.3 6.3L5 10L3.7 6.3L0 5L3.7 3.7Z' fill='%234a2c82'/%3E%3C/svg%3E");
+}
+.markdown-body ol > li::marker {
+  font-weight: 700;
+  color: var(--md2pdf-accent);
+}
+/* Square boxes drawn here at the text's size: the browser's own are greyed out, as they're disabled. */
+.markdown-body .task-list-item input {
+  appearance: none;
+  font-size: inherit;
+  width: 0.8em;
+  height: 0.8em;
+  margin: 0 0.5em 0.15em -1.3em;
+  vertical-align: middle;
+  border: 1.5px solid var(--md2pdf-text);
+  border-radius: 0;
+  background: var(--md2pdf-background);
+}
+.markdown-body .task-list-item input:checked {
+  background: var(--md2pdf-text) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.2L7 11L12 5' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E") center / 100% no-repeat;
+}
+
+/* Emphasis */
+
+.markdown-body strong {
+  font-weight: 700;
+}
+.markdown-body mark {
+  padding: 0 0.15em;
+  background: color-mix(in srgb, var(--md2pdf-accent) 18%, var(--md2pdf-background));
+  color: inherit;
+}
+
+/* Quotes: incantations, centred in violet italics. End a line with two spaces or a backslash to keep
+   a verse's line breaks. */
+
+.markdown-body blockquote {
+  margin: calc(1em * var(--md2pdf-space)) 0;
+  padding: 0 2em;
+  font-size: 1.08em;
+  font-style: italic;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--md2pdf-accent);
+  break-inside: avoid;
+}
+.markdown-body blockquote > :first-child {
+  margin-top: 0;
+}
+.markdown-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+.markdown-body blockquote blockquote {
+  font-size: 1em;
+}
+/* Lists, tables and code in a quote read from the left. */
+.markdown-body blockquote :is(ul, ol, table, pre) {
+  text-align: left;
+}
+
+/* Callouts (GitHub alerts and Obsidian callouts): a double-ruled box, the outer line and the title
+   in the callout's ink. */
+
+.markdown-body .markdown-alert {
+  --md2pdf-callout: #2f3f8a;
+  margin: calc(1.1em * var(--md2pdf-space)) 0;
+  padding: calc(0.55em + 3.75pt) calc(0.95em + 3.75pt) calc(0.6em + 3.75pt);
+  border: 0.75pt solid var(--md2pdf-callout);
+  /* The inner frame, 3pt inside the border. It stays inside the box: outside, Chrome prints its top
+     edge at the foot of the previous page when the callout moves to the next. An inset box-shadow
+     prints unevenly from Firefox. */
+  outline: 0.75pt solid var(--md2pdf-rule);
+  outline-offset: -4.5pt;
+  break-inside: avoid;
+}
+.markdown-body .markdown-alert-tip {
+  --md2pdf-callout: #2c6a3c;
+}
+.markdown-body .markdown-alert-important {
+  --md2pdf-callout: #4a2c82;
+}
+.markdown-body .markdown-alert-warning {
+  --md2pdf-callout: #85560c;
+}
+.markdown-body .markdown-alert-caution {
+  --md2pdf-callout: #8a2a2a;
+}
+.markdown-body .markdown-alert-quote {
+  --md2pdf-callout: var(--md2pdf-muted);
+}
+.markdown-body .markdown-alert-title {
+  margin-bottom: calc(0.2em * var(--md2pdf-space));
+  color: var(--md2pdf-callout);
+  font-family: "md2pdf Alegreya SC", var(--md2pdf-font);
+  font-size: 0.92em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.markdown-body .markdown-alert-title .octicon {
+  margin-right: 0.55em;
+  vertical-align: -0.12em;
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+}
+.markdown-body .markdown-alert-title + * {
+  margin-top: calc(0.35em * var(--md2pdf-space));
+}
+.markdown-body .markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+
+/* Code: typed formulae on a pale lavender ground. */
+
+.markdown-body code,
+.markdown-body kbd {
+  font-family: var(--md2pdf-code-font);
+  font-size: 0.8em;
+  font-style: normal;
+  font-weight: 400;
+}
+.markdown-body :not(pre) > code {
+  padding: 0.08em 0.35em;
+  border: 0.75pt solid var(--md2pdf-rule);
+  border-radius: 2px;
+  background: var(--md2pdf-surface);
+}
+.markdown-body kbd {
+  padding: 0.08em 0.4em;
+  border: 0.75pt solid var(--md2pdf-text);
+  border-bottom-width: 1.5pt;
+  border-radius: 2px;
+}
+.markdown-body pre {
+  margin: 0 0 calc(1em * var(--md2pdf-space));
+  padding: 0.8em 1.1em;
+  border: 0.75pt solid var(--md2pdf-rule);
+  border-left: 2.25pt solid var(--md2pdf-accent);
+  background: var(--md2pdf-surface);
+  line-height: calc(1 + 0.45 * var(--md2pdf-leading));
+  white-space: pre-wrap;
+  word-break: break-word;
+  break-inside: avoid;
+}
+.markdown-body pre code {
+  font-size: calc(0.8 * var(--md2pdf-font-size));
+}
+/* A highlight.js theme on the host page styles .hljs too; keep code blocks this style's own. */
+.markdown-body pre code.hljs {
+  display: inline;
+  overflow: visible;
+  padding: 0;
+  color: inherit;
+  background: none;
+}
+/* And its tokens: this outranks a theme's token rules, and this style's colors come after it. */
+.markdown-body [class*="hljs-"] {
+  color: inherit;
+  background: none;
+  font-style: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+
+.markdown-body .hljs-comment,
+.markdown-body .hljs-quote {
+  color: #5f5a75;
+  font-style: italic;
+}
+.markdown-body .hljs-keyword,
+.markdown-body .hljs-selector-tag,
+.markdown-body .hljs-literal,
+.markdown-body .hljs-doctag {
+  color: #4a2c82;
+  font-weight: 700;
+}
+.markdown-body .hljs-string,
+.markdown-body .hljs-regexp,
+.markdown-body .hljs-addition {
+  color: #2c6a3c;
+}
+.markdown-body .hljs-number,
+.markdown-body .hljs-symbol,
+.markdown-body .hljs-bullet {
+  color: #8a2a2a;
+}
+.markdown-body .hljs-title,
+.markdown-body .hljs-section,
+.markdown-body .hljs-name {
+  color: #2f3f8a;
+}
+.markdown-body .hljs-built_in,
+.markdown-body .hljs-type,
+.markdown-body .hljs-attr,
+.markdown-body .hljs-attribute,
+.markdown-body .hljs-variable,
+.markdown-body .hljs-template-variable {
+  color: #7d5f12;
+}
+.markdown-body .hljs-meta,
+.markdown-body .hljs-deletion {
+  color: #8a3b1c;
+}
+.markdown-body .hljs-emphasis {
+  font-style: italic;
+}
+.markdown-body .hljs-strong {
+  font-weight: bold;
+}
+
+/* Math */
+
+.markdown-body .katex {
+  font-size: 1em;
+}
+.markdown-body .katex-display {
+  margin: calc(0.9em * var(--md2pdf-space)) 0;
+}
+
+/* Tables: small capital headings over a violet rule, hairlines between rows. */
+
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: calc(0.9em * var(--md2pdf-space)) 0 calc(1.1em * var(--md2pdf-space));
+  border-bottom: 0.75pt solid var(--md2pdf-rule);
+  font-size: calc(0.95 * var(--md2pdf-font-size));
+  line-height: calc(1 + 0.4 * var(--md2pdf-leading));
+  font-style: normal;
+  text-align: left;
+  color: var(--md2pdf-text);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.markdown-body th,
+.markdown-body td {
+  padding: 0.3em 0.7em;
+  text-align: left;
+  vertical-align: top;
+}
+.markdown-body th:first-child,
+.markdown-body td:first-child {
+  padding-left: 0;
+}
+.markdown-body th:last-child,
+.markdown-body td:last-child {
+  padding-right: 0;
+}
+.markdown-body th {
+  vertical-align: bottom;
+  border-bottom: 1.25pt solid var(--md2pdf-accent);
+  font-family: "md2pdf Alegreya SC", var(--md2pdf-font);
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  color: var(--md2pdf-accent);
+}
+/* Bold in a small-capital label stays at the label's weight, so none is faked at 500, and italic in a
+   label or a callout title stays upright, as Alegreya SC is bundled without an italic. */
+.markdown-body :is(h3, th) :is(strong, b, .footnote-ref a) {
+  font-weight: inherit;
+}
+.markdown-body :is(h3, th, .markdown-alert-title) :is(em, i) {
+  font-style: normal;
+}
+.markdown-body tr:not(:last-child) > td {
+  border-bottom: 0.75pt solid var(--md2pdf-rule);
+}
+.markdown-body tr {
+  break-inside: avoid;
+}
+
+/* Rules, images and diagrams */
+
+/* The phases of the moon, new to full to new. */
+.markdown-body hr {
+  height: 16px;
+  /* Firefox otherwise splits the ornament across pages. */
+  break-inside: avoid;
+  margin: calc(1.3em * var(--md2pdf-space)) 0;
+  border: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 16'%3E%3Cg stroke='%234a2c82' fill='none'%3E%3Ccircle cx='10' cy='8' r='5.5'/%3E%3Ccircle cx='122' cy='8' r='5.5'/%3E%3Ccircle cx='38' cy='8' r='5.5'/%3E%3Ccircle cx='94' cy='8' r='5.5'/%3E%3C/g%3E%3Cpath d='M38 2.5A5.5 5.5 0 0 1 38 13.5ZM94 2.5A5.5 5.5 0 0 0 94 13.5Z' fill='%234a2c82'/%3E%3Ccircle cx='66' cy='8' r='6.5' fill='%23a9812a'/%3E%3C/svg%3E") center / 132px 16px no-repeat;
+}
+
+.markdown-body img {
+  display: block;
+  max-width: 100%;
+  margin: calc(1.1em * var(--md2pdf-space)) auto;
+  break-inside: avoid;
+}
+
+.markdown-body .mermaid-diagram {
+  margin: calc(1.2em * var(--md2pdf-space)) 0;
+}
+
+/* Footnotes */
+
+.markdown-body hr.footnotes-sep {
+  display: none;
+}
+.markdown-body .footnotes {
+  margin-top: calc(2em * var(--md2pdf-space));
+  padding-top: 0.6em;
+  border-top: 0.75pt solid var(--md2pdf-rule);
+  font-size: calc(0.85 * var(--md2pdf-font-size));
+  color: var(--md2pdf-muted);
+}
+/* Safari sets the numbers further left than Chrome; less room than this clips them. */
+.markdown-body .footnotes ol {
+  padding-left: 2em;
+  list-style-type: decimal;
+}
+.markdown-body .footnotes ol > li::marker {
+  font-weight: 400;
+  color: inherit;
+}
+.markdown-body .footnotes li {
+  margin: calc(0.12em * var(--md2pdf-space)) 0;
+}
+.markdown-body .footnotes p {
+  margin: 0;
+}
+.markdown-body .footnotes .footnote-backref {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A word joiner keeps a footnote mark on the line with the word before it. */
+.markdown-body .footnote-ref::before {
+  content: "\2060";
+}
+
+/* An Obsidian embed (![[Other note]]) that can't be shown: a muted placeholder. */
+.markdown-body .markdown-embed {
+  color: var(--md2pdf-muted);
+  font-style: italic;
+}
+
+/* <div class="page-break"></div> starts a new page. */
+.markdown-body .page-break {
+  break-after: page;
+}
+
+/* Safari's PDFs copy a ligature as the wrong characters ("The" pastes as "!e", "ffi" as "ﬃ"), so it
+   prints without them. An element's own font-feature-settings or `font` shorthand undoes this; set
+   its features with font-variant-* instead. */
+@media print {
+  @supports (font: -apple-system-body) {
+    .markdown-body {
+      font-feature-settings: "liga" 0, "clig" 0;
+    }
+  }
+}

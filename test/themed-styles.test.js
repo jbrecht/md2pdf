@@ -690,3 +690,63 @@ test('letter style never fakes a bold or an italic in a hand', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// Each lettering of the spellbook style, with the face Chrome embeds for it.
+const SPELLBOOK_LETTERINGS = { printed: 'IM_FELL_English_SC', scribe: 'Kings', arcane: 'FantaisieArtistique' };
+
+test('spellbook style prints each lettering with its bundled font, and only that lettering', () => {
+  assert.deepEqual(Object.keys(options.spellbook.lettering.choices), Object.keys(SPELLBOOK_LETTERINGS));
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# The Book\n\n*A subtitle*\n\nPlain, **bold**, *italic* and ***both***.\n\n## A spell\n\n### A label\n\n> [!note]\n> Text.\n');
+    for (const [lettering, face] of Object.entries(SPELLBOOK_LETTERINGS)) {
+      const r = run('-s', 'spellbook', '--option', `lettering=${lettering}`, '-o', join(dir, `${lettering}.pdf`), join(dir, 'one.md'));
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stderr, '');
+      const fonts = pdfFonts(join(dir, `${lettering}.pdf`));
+      assert.ok(fonts.some((f) => f.startsWith(face)), `${lettering}: ${face} not in ${fonts}`);
+      for (const shared of ['Alegreya-Regular', 'Alegreya-Bold', 'Alegreya-Italic', 'Alegreya-BoldItalic', 'AlegreyaSC-Medium', 'AlegreyaSC-Bold']) assert.ok(fonts.includes(shared), `${lettering}: ${shared} not in ${fonts}`);
+      const others = Object.values(SPELLBOOK_LETTERINGS).filter((other) => other !== face && fonts.some((f) => f.startsWith(other)));
+      assert.deepEqual(others, [], `${lettering} also embeds another lettering`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('spellbook style never fakes a bold or an italic in its one-weight lettering and labels', () => {
+  // The heading faces have one weight; Safari fakes a bold by drawing the letters several times, repeating the PDF's text.
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const md = createRenderer({ hljs });
+    writeFileSync(join(dir, 'bold.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('spellbook')}</style></head>
+<body><article class="markdown-body">${md.render([
+      '# A **bold** and *italic* title', '*A subtitle*', 'First **bold** paragraph.', '## A **bold** and *italic* spell[^1]', '### A **bold** and *italic* label',
+      '| **Name** |\n|---|\n| **x** |',
+      '> [!note] Is it **done** *yet*?\n> Not yet.',
+      '[^1]: In gold.',
+    ].join('\n\n'))}</article>
+<script>
+  const style = (sel) => getComputedStyle(document.querySelector(sel));
+  const cap = getComputedStyle(document.querySelector('.markdown-italic-line + p'), '::first-letter');
+  window.probeOut = {
+    ...Object.fromEntries(Object.entries({ h1: 'h1 strong', h2: 'h2 strong', mark: 'h2 .footnote-ref a', h3: 'h3 strong', th: 'th strong', title: '.markdown-alert-title strong', p: '.markdown-body > p > strong', td: 'td strong' })
+      .map(([what, sel]) => [what, style(sel).fontWeight])),
+    ...Object.fromEntries(Object.entries({ h1Em: 'h1 em', h2Em: 'h2 em', h3Em: 'h3 em', titleEm: '.markdown-alert-title em', subtitle: '.markdown-italic-line em' })
+      .map(([what, sel]) => [what, style(sel).fontStyle])),
+    cap: [cap.fontWeight, cap.fontFamily.includes('IM Fell English SC'), document.querySelector('.markdown-italic-line').matches('p')],
+  };
+</script></body></html>`);
+    const got = probeInChrome(join(dir, 'bold.html'), dir);
+    for (const what of ['h1', 'h2', 'mark']) assert.equal(got[what], '400', what);
+    for (const what of ['h3', 'th']) assert.equal(got[what], '500', what);
+    // Alegreya and Alegreya SC have a real bold, so text and callout titles keep it.
+    for (const what of ['title', 'p', 'td']) assert.equal(got[what], '700', what);
+    for (const what of ['h1Em', 'h2Em', 'h3Em', 'titleEm']) assert.equal(got[what], 'normal', what);
+    assert.equal(got.subtitle, 'italic');
+    // The paragraph after the subtitle takes the drop capital, in the lettering.
+    assert.deepEqual(got.cap, ['400', true, true]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -236,7 +236,7 @@ export function computedSpacing(htmlFile, dir) {
   return probeInChrome(probed, dir);
 }
 
-export const STYLE_NAMES = ['github', 'classic', 'academic', 'modern', 'report', 'resume', 'worksheet', 'gothic', 'sandwake', 'elvish', 'cyberpunk', 'newspaper', 'fiendish', 'wanted', 'letter'];
+export const STYLE_NAMES = ['github', 'classic', 'academic', 'modern', 'report', 'resume', 'worksheet', 'gothic', 'sandwake', 'elvish', 'cyberpunk', 'newspaper', 'fiendish', 'wanted', 'letter', 'spellbook'];
 
 // The CSS a page loads to show a style on screen, without its print rules.
 export const screenCss = (style) =>
