@@ -58,6 +58,52 @@ function mismatches(css, offered = {}, dir = join(ROOT, 'styles')) {
   return found;
 }
 
+// What's wrong between the fonts an option's choices name and the style's CSS, as messages; none when they
+// agree. A choice's `fonts` are the @font-face families it uses that the option's other choices don't. A face
+// is shared when a declaration that tests no option, of a property no choice of the option sets, uses it.
+// The default's own faces are those the declarations the option's other choices override use; another
+// choice's, those its rules use. When one choice of an option names fonts, every choice does, naming exactly
+// its own faces, each declared by an @font-face rule. So each face is named by one choice, or by none, being then shared.
+function fontMismatches(css, offered = {}) {
+  const found = [];
+  css = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const unquote = (value) => value.trim().replace(/^(["'])(.*)\1$/, '$2');
+  const faces = new Set([...css.matchAll(/@font-face\s*\{[^}]*?font-family\s*:\s*([^;}]+)/g)].map((m) => unquote(m[1])));
+  // Each declaration outside the @font-face rules, with its rule's selector.
+  const declarations = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => !m[1].trim().startsWith('@font-face'))
+    .flatMap((m) => m[2].split(';').map((text) => text.match(/^\s*([\w-]+)\s*:([\s\S]*)$/)).filter(Boolean)
+      .map((d) => ({ selector: m[1], property: d[1], value: d[2] })));
+  const facesIn = (list) => [...faces].filter((face) => list.some((d) => d.value.includes(`"${face}"`) || d.value.includes(`'${face}'`)));
+  const unconditional = declarations.filter((d) => !d.selector.includes('data-md2pdf-option-'));
+  const named = new Map();
+  for (const [name, option] of Object.entries(offered)) {
+    const choices = Object.entries(option.choices);
+    if (!choices.some(([, facts]) => facts?.fonts !== undefined)) continue;
+    const testsOption = new RegExp(`\\[\\s*data-md2pdf-option-${name}\\s*=`);
+    const overridden = new Set(declarations.filter((d) => testsOption.test(d.selector)).map((d) => d.property));
+    const shared = facesIn(unconditional.filter((d) => !overridden.has(d.property)));
+    for (const [choice, facts] of choices) {
+      const pair = `${name}=${choice}`;
+      const fonts = facts?.fonts;
+      if (!Array.isArray(fonts) || !fonts.length || !fonts.every((font) => typeof font === 'string' && font)) {
+        found.push(`${pair} names no fonts`);
+        continue;
+      }
+      const attribute = new RegExp(`\\[\\s*data-md2pdf-option-${name}\\s*=\\s*["']?${choice}["']?\\s*\\]`);
+      const own = facesIn(choice === option.default ? unconditional.filter((d) => overridden.has(d.property)) : declarations.filter((d) => attribute.test(d.selector)))
+        .filter((face) => !shared.includes(face));
+      for (const font of fonts) {
+        if (!faces.has(font)) found.push(`${pair} names ${font}, which has no @font-face rule`);
+        if (named.has(font)) found.push(`${font} is named by ${named.get(font)} and ${pair}`);
+        else named.set(font, pair);
+        if (!own.includes(font)) found.push(`${pair} names ${font}, which isn't a face of its own`);
+      }
+      for (const face of own) if (!fonts.includes(face)) found.push(`${pair} uses ${face} without naming it`);
+    }
+  }
+  return found;
+}
+
 // In Chrome: how many elements each choice changes, as { "name=choice": count }, with a plain document last.
 // For a choice without files, that is its attribute against a plain document. For one with files, each file
 // is counted on its own against the attribute alone, and the count is the least of them, so every file has
@@ -152,6 +198,48 @@ test('every choice but the default changes the document, and the default changes
   }
 });
 
+test("the fonts letter's hands name agree with its @font-face rules, and the check can tell when they don't", () => {
+  const css = ['', 'print'].map((dir) => readFileSync(join(ROOT, 'styles', dir, 'letter.css'), 'utf8')).join('\n');
+  assert.deepEqual(fontMismatches(css, options.letter), []);
+  assert.deepEqual(options.letter.hand.choices.quill.fonts, ['md2pdf Italianno']);
+  const hands = (edit, styleCss = css) => {
+    const offered = structuredClone(options.letter);
+    edit(offered.hand.choices);
+    return fontMismatches(styleCss, offered);
+  };
+  assert.deepEqual(hands((c) => { c.quill.fonts = ['md2pdf Italiano']; }), [
+    'hand=quill names md2pdf Italiano, which has no @font-face rule', "hand=quill names md2pdf Italiano, which isn't a face of its own",
+    'hand=quill uses md2pdf Italianno without naming it',
+  ]);
+  assert.deepEqual(hands((c) => { delete c.scrawl.fonts; }), ['hand=scrawl names no fonts']);
+  assert.deepEqual(hands((c) => { c.round.fonts = ['md2pdf Zeyada']; }), [
+    "hand=round names md2pdf Zeyada, which isn't a face of its own", 'hand=round uses md2pdf Dawning of a New Day without naming it',
+    'md2pdf Zeyada is named by hand=round and hand=scrawl',
+  ]);
+  assert.deepEqual(hands((c) => { [c.quill.fonts, c.copperplate.fonts] = [c.copperplate.fonts, c.quill.fonts]; }), [
+    "hand=quill names md2pdf Pinyon Script, which isn't a face of its own", 'hand=quill uses md2pdf Italianno without naming it',
+    "hand=copperplate names md2pdf Italianno, which isn't a face of its own",
+    'hand=copperplate uses md2pdf Pinyon Script without naming it',
+  ]);
+  // The default hand's face, and the shared face, each mistaken for the other.
+  assert.deepEqual(hands((c) => { c.quill.fonts = ['md2pdf Courier Prime']; }), [
+    "hand=quill names md2pdf Courier Prime, which isn't a face of its own", 'hand=quill uses md2pdf Italianno without naming it',
+  ]);
+  // A hand that also draws in the default's face.
+  assert.deepEqual(hands(() => {}, css.replace('--md2pdf-font: "md2pdf Pinyon Script"', '--md2pdf-heading-font: "md2pdf Italianno";\n  --md2pdf-font: "md2pdf Pinyon Script"')), [
+    'hand=copperplate uses md2pdf Italianno without naming it',
+  ]);
+  // The shared face, named by a hand.
+  assert.deepEqual(hands((c) => { c.print.fonts.push('md2pdf Courier Prime'); }), ["hand=print names md2pdf Courier Prime, which isn't a face of its own"]);
+  // A face renamed in the CSS, and a hand that changes face without saying so.
+  assert.deepEqual(hands(() => {}, css.replace('font-family: "md2pdf Zeyada"', 'font-family: "md2pdf Zeyada Script"')), [
+    'hand=scrawl names md2pdf Zeyada, which has no @font-face rule', "hand=scrawl names md2pdf Zeyada, which isn't a face of its own",
+  ]);
+  assert.deepEqual(hands(() => {}, css.replace('--md2pdf-font: "md2pdf Zeyada"', '--md2pdf-font: "md2pdf Reenie Beanie"')), [
+    "hand=scrawl names md2pdf Zeyada, which isn't a face of its own", 'hand=scrawl uses md2pdf Reenie Beanie without naming it',
+  ]);
+});
+
 test('only styles md2pdf has list options', () => {
   assert.deepEqual(Object.keys(options).filter((style) => !STYLE_NAMES.includes(style)), []);
 });
@@ -160,6 +248,7 @@ for (const style of STYLE_NAMES) {
   test(`${style} style's CSS and its listed options agree`, () => {
     const css = ['', 'print'].map((dir) => readFileSync(join(ROOT, 'styles', dir, `${style}.css`), 'utf8')).join('\n');
     assert.deepEqual(mismatches(css, options[style]), []);
+    assert.deepEqual(fontMismatches(css, options[style]), []);
     if (!options[style]) return;
     const changed = changedByChoice(css, options[style]);
     for (const [name, option] of Object.entries(options[style])) {
