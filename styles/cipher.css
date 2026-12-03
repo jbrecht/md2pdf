@@ -24,7 +24,7 @@
      references; --md2pdf-rule hairlines: a quote's box (the stroke beside a scrawled quote is the pen's), table rows, inline code and code-block
      borders and the footnote rule; --md2pdf-surface the background of code, white as designed.
      The red, #b3201c, is the style's own: the title's rule, h3, the stroke under bold text, bullets
-     and the X in a ticked box. So are the highlighter, #f6e36a, the cipher marks' blue-black,
+     and a ticked box. So are the highlighter, #f6e36a, the cipher marks' blue-black,
      #1d2f6f, and each callout's ink. */
   --md2pdf-background: #fff;
   --md2pdf-text: #1c2233;
@@ -346,7 +346,7 @@
   color: var(--md2pdf-accent);
 }
 /* Square boxes drawn here at the text's size: the browser's own are greyed out, as they're disabled.
-   A ticked one is crossed in red. */
+   A ticked one is filled red and crossed. */
 .markdown-body .task-list-item input {
   appearance: none;
   font-size: inherit;
@@ -359,10 +359,8 @@
   background: var(--md2pdf-background);
 }
 .markdown-body .task-list-item input:checked {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 1.2L8.6 8.8M8.4 1.4L1.4 8.6' fill='none' stroke='%23b3201c' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
-  background-position: center;
-  background-size: 100%;
-  background-repeat: no-repeat;
+  border-color: #b3201c;
+  background: #b3201c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.8 1.6L8.3 8.5M8.2 1.7L1.7 8.3' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% no-repeat;
 }
 
 /* Emphasis: bold is pressed hard and underlined in red; the scrawl, which has no italic, puts a wavy

@@ -12,7 +12,7 @@ const read = (file) => readFileSync(join(ROOT, 'styles', file), 'utf8');
 const code = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 test('the styles with a themed paper are the ones built so far', () => {
-  assert.deepEqual(PAPERS.map(([style]) => style), ['sandwake', 'elvish', 'cyberpunk', 'spellbook']);
+  assert.deepEqual(PAPERS.map(([style]) => style), ['sandwake', 'elvish', 'cyberpunk', 'spellbook', 'cipher']);
   assert.deepEqual(PAPERS.filter(([, facts]) => facts.dark).map(([style]) => style), ['cyberpunk']);
 });
 
@@ -136,5 +136,5 @@ test('--option paper=themed loads the paper after the style, and white loads not
   assert.doesNotMatch(plain, /#f4ead8/);
   const r = run('-s', 'classic', '--option', 'paper=themed', join(dir, 'sample.md'));
   assert.equal(r.status, 2);
-  assert.equal(r.stderr, 'md2pdf: style "classic" has no options. Styles with that option: sandwake, elvish, cyberpunk, spellbook\n');
+  assert.equal(r.stderr, 'md2pdf: style "classic" has no options. Styles with that option: sandwake, elvish, cyberpunk, spellbook, cipher\n');
 });
