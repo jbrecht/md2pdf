@@ -1,0 +1,720 @@
+/* Cipher: a letter from an anonymous correspondent, of the kind a newspaper prints in a thriller.
+   White paper, blue-black pen ink for the headings and links, and red for the title's rule, the ###
+   headings, the stroke under bold text and the bullets. A rule is a row of made-up cipher marks. The
+   `lettering` option chooses who wrote it: typed throughout, scrawled by hand throughout, or typed
+   under felt-tip headings (all bundled). */
+
+/* Variables a page can override, on .markdown-body itself: for all its documents, or for one with
+   <article class="markdown-body" style="--md2pdf-font-size: 12pt">. A value set on :root or another
+   ancestor doesn't reach the document. :where() gives these defaults no specificity, so the page's
+   rule wins wherever it comes. Every style uses the same names. */
+:where(.markdown-body) {
+  /* Size and spacing. --md2pdf-font-size is the body text size, an absolute length such as 10.5pt or
+     16px; headings and smaller text scale with it. The scrawled lettering sets its own, 17pt, since
+     its face draws small. --md2pdf-leading scales each line height's excess over 1, and
+     --md2pdf-space the vertical gaps between blocks; both are 1 as designed. */
+  --md2pdf-font-size: 10.5pt;
+  --md2pdf-leading: 1;
+  --md2pdf-space: 1;
+  /* Colors: --md2pdf-background the paper and the inside of tick boxes; --md2pdf-text body text, the
+     pen line through struck text, the heavy rules of a quote and a table's headings, the bar beside a
+     code block, tick boxes and key outlines; --md2pdf-muted secondary text: the subtitle, h6,
+     footnotes, the quote callout and embed placeholders; --md2pdf-accent the pen: the title, h1, h2,
+     h4, links, the wavy line under scrawled emphasis, list numbers, table headings and footnote
+     references; --md2pdf-rule hairlines: a quote's box (the stroke beside a scrawled quote is the pen's), table rows, inline code and code-block
+     borders and the footnote rule; --md2pdf-surface the background of code, white as designed.
+     The red, #b3201c, is the style's own: the title's rule, h3, the stroke under bold text, bullets
+     and the X in a ticked box. So are the highlighter, #f6e36a, the cipher marks' blue-black,
+     #1d2f6f, and each callout's ink. */
+  --md2pdf-background: #fff;
+  --md2pdf-text: #1c2233;
+  --md2pdf-muted: #5a6072;
+  --md2pdf-accent: #1d2f6f;
+  --md2pdf-rule: #8a8f9c;
+  --md2pdf-surface: #fff;
+  /* Fonts: --md2pdf-font body text, h5 and h6; --md2pdf-heading-font the title, h1 to h4, table
+     headings and callout labels; --md2pdf-code-font code and keys. The `lettering` option sets the
+     heading font, and its scrawled choice all three. */
+  --md2pdf-font: "md2pdf Courier Prime", "Courier New", Courier, monospace;
+  --md2pdf-heading-font: "md2pdf Courier Prime", "Courier New", Courier, monospace;
+  --md2pdf-code-font: "md2pdf Courier Prime", "Courier New", Courier, monospace;
+}
+
+/* What a lettering sets beside the fonts, since the faces draw at different sizes and only the
+   typewriter has a bold and an italic:
+   --cipher-title, --cipher-h2, --cipher-h3 the sizes of the title, ## and ###, --cipher-code of code,
+   --cipher-math of formulas and --cipher-th of table headings, as multiples of the body text size (a later # is 0.85 of the title, #### 0.9 of ###);
+   --cipher-track the headings' letter spacing; --cipher-lead the body's line spacing;
+   --cipher-heading-weight the headings' weight; --cipher-bold and --cipher-italic the weight of bold
+   text and the style of emphasis; --cipher-h2-line the line under a ## and --cipher-em-line the one
+   under emphasis; --cipher-clip-font a quote's face;
+   --cipher-clip-rule and --cipher-clip-bar the box around a quote and the stroke at its left, and
+   --cipher-clip-ink that left edge's color. */
+:where(.markdown-body) {
+  --cipher-title: 1.8;
+  --cipher-h2: 1.2;
+  --cipher-h3: 1;
+  --cipher-code: 0.95;
+  --cipher-math: 1;
+  --cipher-th: 1;
+  --cipher-track: 0.14em;
+  --cipher-lead: 0.5;
+  --cipher-heading-weight: 700;
+  --cipher-bold: 700;
+  --cipher-italic: italic;
+  --cipher-h2-line: underline;
+  --cipher-em-line: none;
+  --cipher-clip-font: "md2pdf Old Standard TT", "Times New Roman", Times, serif;
+  --cipher-clip-rule: 0.75pt;
+  --cipher-clip-bar: 0pt;
+  --cipher-clip-ink: var(--md2pdf-rule);
+}
+
+/* The letterings. The default, typed, is the rules above: Courier Prime throughout, the headings in
+   bold spaced capitals. lib/styles.js lists them for the `lettering` option. */
+/* Scrawled: Reenie Beanie for everything, code and quotes included. It has one weight and no italic,
+   so bold is the red stroke alone and emphasis a wavy line. It isn't monospaced, so code doesn't
+   line up in columns. */
+:where(.markdown-body[data-md2pdf-option-lettering="scrawled"]) {
+  --md2pdf-font-size: 17pt;
+  --md2pdf-font: "md2pdf Reenie Beanie", "Bradley Hand", "Comic Sans MS", cursive;
+  --md2pdf-heading-font: "md2pdf Reenie Beanie", "Bradley Hand", "Comic Sans MS", cursive;
+  --md2pdf-code-font: "md2pdf Reenie Beanie", "Bradley Hand", "Comic Sans MS", cursive;
+  --cipher-title: 2.7;
+  --cipher-h2: 1.7;
+  --cipher-h3: 1.3;
+  --cipher-code: 1;
+  --cipher-math: 0.7;
+  --cipher-track: 0.02em;
+  --cipher-lead: 0.2;
+  --cipher-heading-weight: 400;
+  --cipher-bold: 400;
+  --cipher-italic: normal;
+  --cipher-h2-line: none;
+  --cipher-em-line: underline;
+  --cipher-clip-font: "md2pdf Reenie Beanie", "Bradley Hand", "Comic Sans MS", cursive;
+  --cipher-clip-rule: 0pt;
+  --cipher-clip-bar: 2.25pt;
+  --cipher-clip-ink: var(--md2pdf-accent);
+}
+/* Felt-tip headings: the typed letter under Covered By Your Grace capitals. */
+:where(.markdown-body[data-md2pdf-option-lettering="felt-tip"]) {
+  --md2pdf-heading-font: "md2pdf Covered By Your Grace", "Marker Felt", "Comic Sans MS", cursive;
+  --cipher-title: 3.6;
+  --cipher-h2: 2.2;
+  --cipher-h3: 1.6;
+  --cipher-th: 1.35;
+  --cipher-track: 0.03em;
+  --cipher-heading-weight: 400;
+  --cipher-h2-line: none;
+}
+
+/* Courier Prime (the Courier Prime Project Authors), Reenie Beanie (James Grieshaber), Covered By
+   Your Grace (Kimberly Geswein) and Old Standard TT (Alexey Kryukov), all under the SIL Open Font
+   License; each licence is in fonts/<family>/OFL.txt. Their latin subsets cover English and Western
+   European languages; other letters come from the fallbacks. Reenie Beanie and Covered By Your Grace
+   have one weight and no italic each, so nothing set in them is made bold or italic. Old Standard TT
+   has no bold italic; its bold stands in, so a browser doesn't fake one. */
+@font-face {
+  font-family: "md2pdf Courier Prime";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/courier-prime/courier-prime-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Courier Prime";
+  font-weight: 400;
+  font-style: italic;
+  src: url("fonts/courier-prime/courier-prime-latin-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Courier Prime";
+  font-weight: 700;
+  font-style: normal;
+  src: url("fonts/courier-prime/courier-prime-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Courier Prime";
+  font-weight: 700;
+  font-style: italic;
+  src: url("fonts/courier-prime/courier-prime-latin-700-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Old Standard TT";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/old-standard-tt/old-standard-tt-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Old Standard TT";
+  font-weight: 400;
+  font-style: italic;
+  src: url("fonts/old-standard-tt/old-standard-tt-latin-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Old Standard TT";
+  font-weight: 700;
+  font-style: normal;
+  src: url("fonts/old-standard-tt/old-standard-tt-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Old Standard TT";
+  font-weight: 700;
+  font-style: italic;
+  src: url("fonts/old-standard-tt/old-standard-tt-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Reenie Beanie";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/reenie-beanie/reenie-beanie-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "md2pdf Covered By Your Grace";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/covered-by-your-grace/covered-by-your-grace-latin-400-normal.woff2") format("woff2");
+}
+
+.markdown-body {
+  font-family: var(--md2pdf-font);
+  background: var(--md2pdf-background);
+  font-size: var(--md2pdf-font-size);
+  line-height: calc(1 + var(--cipher-lead) * var(--md2pdf-leading));
+  color: var(--md2pdf-text);
+  /* A long web address wraps at the margin instead of making Chrome shrink the page to fit it. */
+  overflow-wrap: break-word;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.markdown-body p {
+  margin: 0 0 calc(0.85em * var(--md2pdf-space));
+  orphans: 3;
+  widows: 3;
+}
+
+/* Headings: capitals in the pen's ink. */
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  font-weight: var(--cipher-bold);
+  /* Upright even inside emphasis. */
+  font-style: normal;
+  line-height: calc(1 + 0.15 * var(--md2pdf-leading));
+  color: var(--md2pdf-accent);
+  break-after: avoid;
+}
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+  font-family: var(--md2pdf-heading-font);
+  font-weight: var(--cipher-heading-weight);
+  letter-spacing: var(--cipher-track);
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+/* Two of the letterings have one weight and no italic. A browser would fake a bold by thickening the
+   letters, which Safari does by drawing each several times, putting the text in the PDF several
+   times; so bold and italic in a heading, a table heading or a callout label stay as it is. */
+.markdown-body :is(h1, h2, h3, h4, th, .markdown-alert-title) :is(strong, b, .footnote-ref a) {
+  font-weight: inherit;
+}
+.markdown-body :is(h1, h2, h3, h4, th, .markdown-alert-title) :is(em, i) {
+  font-style: normal;
+}
+/* A # heading: over a red rule. */
+.markdown-body h1 {
+  font-size: calc(0.85 * var(--cipher-title) * var(--md2pdf-font-size));
+  margin: calc(1.1em * var(--md2pdf-space)) 0 calc(0.5em * var(--md2pdf-space));
+  padding-bottom: 0.18em;
+  border-bottom: 1.5pt solid #b3201c;
+}
+/* The title: the first heading. */
+.markdown-body > h1:first-child {
+  font-size: calc(var(--cipher-title) * var(--md2pdf-font-size));
+  margin-top: 0;
+}
+/* The subtitle: an italic line right after the title. Its emphasis takes no wavy line. */
+.markdown-body > h1:first-child + p.markdown-italic-line {
+  margin-bottom: calc(1.2em * var(--md2pdf-space));
+  color: var(--md2pdf-muted);
+}
+.markdown-body > h1:first-child + p.markdown-italic-line > :is(em, i) {
+  text-decoration-line: none;
+}
+
+.markdown-body h2 {
+  font-size: calc(var(--cipher-h2) * var(--md2pdf-font-size));
+  margin: calc(1.3em * var(--md2pdf-space)) 0 calc(0.5em * var(--md2pdf-space));
+  text-decoration-line: var(--cipher-h2-line);
+  text-decoration-thickness: 1.25pt;
+  text-underline-offset: 0.25em;
+}
+.markdown-body h3 {
+  font-size: calc(var(--cipher-h3) * var(--md2pdf-font-size));
+  color: #b3201c;
+  margin: calc(1.3em * var(--md2pdf-space)) 0 calc(0.35em * var(--md2pdf-space));
+}
+.markdown-body h4 {
+  font-size: calc(0.9 * var(--cipher-h3) * var(--md2pdf-font-size));
+  margin: calc(1.2em * var(--md2pdf-space)) 0 calc(0.3em * var(--md2pdf-space));
+}
+.markdown-body h5,
+.markdown-body h6 {
+  font-size: var(--md2pdf-font-size);
+  color: var(--md2pdf-text);
+  margin: calc(1.1em * var(--md2pdf-space)) 0 calc(0.3em * var(--md2pdf-space));
+  text-decoration: underline;
+  text-decoration-thickness: 0.75pt;
+  text-underline-offset: 0.2em;
+}
+.markdown-body h6 {
+  color: var(--md2pdf-muted);
+}
+
+/* Links */
+
+.markdown-body a {
+  color: var(--md2pdf-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 0.75pt;
+  text-underline-offset: 0.18em;
+}
+.markdown-body a.header-anchor {
+  display: none;
+}
+/* Code in a link: its box is drawn in the link's color, and as an inline-block it doesn't take the
+   link's underline, which would run through the box. The rest of the link stays underlined. */
+.markdown-body a > code {
+  display: inline-block;
+  /* An inline-block can't shrink below its longest word; these let a long one wrap inside it. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.markdown-body a:has(> code) > code {
+  border-color: currentColor;
+}
+.markdown-body .footnote-ref a {
+  font-weight: var(--cipher-bold);
+  color: var(--md2pdf-accent);
+  text-decoration: none;
+}
+
+/* Lists: a red X for a bullet, a dash when nested, and numbers in the pen's ink. */
+
+.markdown-body ul,
+.markdown-body ol {
+  margin: 0 0 calc(0.85em * var(--md2pdf-space));
+  padding-left: 1.7em;
+}
+.markdown-body ol {
+  padding-left: 2.2em;
+}
+.markdown-body li {
+  margin: calc(0.15em * var(--md2pdf-space)) 0;
+}
+.markdown-body li > ul,
+.markdown-body li > ol {
+  margin: calc(0.15em * var(--md2pdf-space)) 0 0;
+}
+.markdown-body ul {
+  list-style-type: none;
+}
+.markdown-body ul > li {
+  position: relative;
+}
+.markdown-body ul > li:not(.task-list-item)::before {
+  content: "";
+  position: absolute;
+  top: calc(0.5em + 0.5em * var(--cipher-lead) * var(--md2pdf-leading) - 0.3em);
+  left: -1.3em;
+  width: 0.6em;
+  height: 0.6em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 1.2L8.6 8.8M8.4 1.4L1.4 8.6' fill='none' stroke='%23b3201c' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.markdown-body li ul > li:not(.task-list-item)::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2L8.5 4.8' fill='none' stroke='%23b3201c' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.markdown-body ol > li::marker {
+  font-weight: var(--cipher-bold);
+  color: var(--md2pdf-accent);
+}
+/* Square boxes drawn here at the text's size: the browser's own are greyed out, as they're disabled.
+   A ticked one is crossed in red. */
+.markdown-body .task-list-item input {
+  appearance: none;
+  font-size: inherit;
+  width: 0.8em;
+  height: 0.8em;
+  margin: 0 0.5em 0.15em -1.3em;
+  vertical-align: middle;
+  border: 1.5px solid var(--md2pdf-text);
+  border-radius: 0;
+  background: var(--md2pdf-background);
+}
+.markdown-body .task-list-item input:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 1.2L8.6 8.8M8.4 1.4L1.4 8.6' fill='none' stroke='%23b3201c' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-size: 100%;
+  background-repeat: no-repeat;
+}
+
+/* Emphasis: bold is pressed hard and underlined in red; the scrawl, which has no italic, puts a wavy
+   line under emphasis instead; struck text has a pen line through it; a highlighter for <mark>. */
+
+.markdown-body strong,
+.markdown-body b {
+  font-weight: var(--cipher-bold);
+  text-decoration: underline #b3201c;
+  text-decoration-thickness: 1.5pt;
+  text-underline-offset: 0.2em;
+}
+.markdown-body em,
+.markdown-body i {
+  font-style: var(--cipher-italic);
+  text-decoration-line: var(--cipher-em-line);
+  text-decoration-style: wavy;
+  text-decoration-color: var(--md2pdf-accent);
+  text-decoration-thickness: 0.75pt;
+  text-underline-offset: 0.2em;
+}
+.markdown-body s,
+.markdown-body del {
+  text-decoration: line-through var(--md2pdf-text);
+  text-decoration-thickness: 0.14em;
+}
+.markdown-body mark {
+  padding: 0 0.15em;
+  background: #f6e36a;
+  color: inherit;
+}
+
+/* Quotes. Typed, a clipping from a newspaper: its own serif in a ruled box. Scrawled, copied out by
+   hand beside a stroke of the pen. */
+
+.markdown-body blockquote {
+  margin: calc(1.1em * var(--md2pdf-space)) 0;
+  padding: 0.7em 1em;
+  border: var(--cipher-clip-rule) solid var(--md2pdf-rule);
+  border-top: calc(4 * var(--cipher-clip-rule)) double var(--md2pdf-text);
+  border-left: calc(var(--cipher-clip-rule) + var(--cipher-clip-bar)) solid var(--cipher-clip-ink);
+  font-family: var(--cipher-clip-font);
+  line-height: calc(1 + 0.8 * var(--cipher-lead) * var(--md2pdf-leading));
+  break-inside: avoid;
+}
+.markdown-body blockquote > :first-child {
+  margin-top: 0;
+}
+.markdown-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+.markdown-body blockquote blockquote {
+  font-size: 1em;
+}
+
+/* Callouts (GitHub alerts and Obsidian callouts): a box in the callout's ink, its title a rubber
+   stamp. */
+
+.markdown-body .markdown-alert {
+  --md2pdf-callout: #1d2f6f;
+  margin: calc(1.1em * var(--md2pdf-space)) 0;
+  padding: 0.65em 0.95em 0.75em;
+  border: 1.5pt solid var(--md2pdf-callout);
+  break-inside: avoid;
+}
+.markdown-body .markdown-alert-tip {
+  --md2pdf-callout: #2c6a3c;
+}
+.markdown-body .markdown-alert-important {
+  --md2pdf-callout: #6a2c82;
+}
+.markdown-body .markdown-alert-warning {
+  --md2pdf-callout: #9a5200;
+}
+.markdown-body .markdown-alert-caution {
+  --md2pdf-callout: #b3201c;
+}
+.markdown-body .markdown-alert-quote {
+  --md2pdf-callout: var(--md2pdf-muted);
+}
+.markdown-body .markdown-alert-title {
+  display: inline-block;
+  /* An inline-block can't shrink below its longest word; these let a long title wrap inside it. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  margin-bottom: calc(0.2em * var(--md2pdf-space));
+  padding: 0.1em 0.5em 0;
+  border: 1.5pt solid var(--md2pdf-callout);
+  color: var(--md2pdf-callout);
+  font-family: var(--md2pdf-heading-font);
+  font-size: calc(0.85 * var(--cipher-h3) * var(--md2pdf-font-size));
+  font-weight: var(--cipher-heading-weight);
+  line-height: calc(1 + 0.3 * var(--md2pdf-leading));
+  letter-spacing: calc(var(--cipher-track) + 0.04em);
+  text-transform: uppercase;
+}
+.markdown-body .markdown-alert-title .octicon {
+  margin-right: 0.5em;
+  vertical-align: -0.12em;
+  width: 0.9em;
+  height: 0.9em;
+  fill: currentColor;
+}
+.markdown-body .markdown-alert-title + * {
+  margin-top: calc(0.35em * var(--md2pdf-space));
+}
+.markdown-body .markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+/* A heading that opens a quote or a callout sits at its top. */
+.markdown-body :is(blockquote, .markdown-alert) > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-top: 0;
+}
+
+/* Code: in a ruled box beside a bar, light on ink. */
+
+.markdown-body code,
+.markdown-body kbd {
+  font-family: var(--md2pdf-code-font);
+  font-size: calc(var(--cipher-code) * 1em);
+  font-style: normal;
+  font-weight: 400;
+}
+.markdown-body :not(pre) > code {
+  padding: 0.05em 0.3em;
+  border: 0.75pt solid var(--md2pdf-rule);
+  background: var(--md2pdf-surface);
+}
+.markdown-body kbd {
+  padding: 0.05em 0.4em;
+  border: 0.75pt solid var(--md2pdf-text);
+  border-bottom-width: 1.5pt;
+  border-radius: 2px;
+}
+.markdown-body pre {
+  margin: 0 0 calc(1em * var(--md2pdf-space));
+  padding: 0.7em 1em;
+  border: 0.75pt solid var(--md2pdf-rule);
+  border-left: 2.25pt solid var(--md2pdf-text);
+  background: var(--md2pdf-surface);
+  line-height: calc(1 + 0.9 * var(--cipher-lead) * var(--md2pdf-leading));
+  white-space: pre-wrap;
+  word-break: break-word;
+  break-inside: avoid;
+}
+.markdown-body pre code {
+  font-size: calc(var(--cipher-code) * var(--md2pdf-font-size));
+}
+/* A highlight.js theme on the host page styles .hljs too; keep code blocks this style's own. */
+.markdown-body pre code.hljs {
+  display: inline;
+  overflow: visible;
+  padding: 0;
+  color: inherit;
+  background: none;
+}
+/* And its tokens: this outranks a theme's token rules, and this style's colors come after it. */
+.markdown-body [class*="hljs-"] {
+  color: inherit;
+  background: none;
+  font-style: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+
+.markdown-body .hljs-comment,
+.markdown-body .hljs-quote {
+  color: #5a6072;
+  font-style: var(--cipher-italic);
+}
+.markdown-body .hljs-keyword,
+.markdown-body .hljs-selector-tag,
+.markdown-body .hljs-literal,
+.markdown-body .hljs-doctag {
+  color: #1d2f6f;
+  font-weight: var(--cipher-bold);
+}
+.markdown-body .hljs-string,
+.markdown-body .hljs-regexp,
+.markdown-body .hljs-addition {
+  color: #2c6a3c;
+}
+.markdown-body .hljs-number,
+.markdown-body .hljs-symbol,
+.markdown-body .hljs-bullet {
+  color: #b3201c;
+}
+.markdown-body .hljs-title,
+.markdown-body .hljs-section,
+.markdown-body .hljs-name {
+  color: #6a2c82;
+}
+.markdown-body .hljs-built_in,
+.markdown-body .hljs-type,
+.markdown-body .hljs-attr,
+.markdown-body .hljs-attribute,
+.markdown-body .hljs-variable,
+.markdown-body .hljs-template-variable {
+  color: #7a4a00;
+}
+.markdown-body .hljs-meta,
+.markdown-body .hljs-deletion {
+  color: #8a3b1c;
+}
+.markdown-body .hljs-emphasis {
+  font-style: var(--cipher-italic);
+}
+.markdown-body .hljs-strong {
+  font-weight: var(--cipher-bold);
+}
+
+/* Math */
+
+.markdown-body .katex {
+  font-size: calc(var(--cipher-math) * 1em);
+}
+.markdown-body .katex-display {
+  margin: calc(0.9em * var(--md2pdf-space)) 0;
+}
+
+/* Tables: headings in the lettering's capitals over a heavy rule, hairlines between rows. */
+
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: calc(0.9em * var(--md2pdf-space)) 0 calc(1.1em * var(--md2pdf-space));
+  border-bottom: 0.75pt solid var(--md2pdf-rule);
+  font-family: var(--md2pdf-font);
+  font-size: var(--md2pdf-font-size);
+  line-height: calc(1 + 0.8 * var(--cipher-lead) * var(--md2pdf-leading));
+  text-align: left;
+  color: var(--md2pdf-text);
+}
+.markdown-body th,
+.markdown-body td {
+  padding: 0.3em 0.8em;
+  text-align: left;
+  vertical-align: top;
+}
+.markdown-body th:first-child,
+.markdown-body td:first-child {
+  padding-left: 0;
+}
+.markdown-body th:last-child,
+.markdown-body td:last-child {
+  padding-right: 0;
+}
+.markdown-body th {
+  vertical-align: bottom;
+  border-bottom: 1.5pt solid var(--md2pdf-text);
+  /* Side padding in the cells' units, so a larger heading stays over its column. */
+  padding-left: calc(0.8em / var(--cipher-th));
+  padding-right: calc(0.8em / var(--cipher-th));
+  font-family: var(--md2pdf-heading-font);
+  font-size: calc(var(--cipher-th) * 1em);
+  font-weight: var(--cipher-heading-weight);
+  letter-spacing: calc(0.5 * var(--cipher-track));
+  text-transform: uppercase;
+  color: var(--md2pdf-accent);
+}
+.markdown-body th:first-child {
+  padding-left: 0;
+}
+.markdown-body th:last-child {
+  padding-right: 0;
+}
+.markdown-body tr:not(:last-child) > td {
+  border-bottom: 0.75pt solid var(--md2pdf-rule);
+}
+.markdown-body tr {
+  break-inside: avoid;
+}
+
+/* Rules, images and diagrams */
+
+/* A row of cipher marks. They are made up, and stand for nothing. */
+.markdown-body hr {
+  height: 15px;
+  /* Firefox otherwise splits the ornament across pages. */
+  break-inside: avoid;
+  margin: calc(1.4em * var(--md2pdf-space)) 0;
+  border: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 22' fill='none' stroke='%231d2f6f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Ccircle cx='11' cy='11' r='1.4' fill='%231d2f6f'/%3E%3Cpath d='M32 19L41 3L50 19Z'/%3E%3Cpath d='M62 3h16v16H62zM62 3l16 16'/%3E%3Cpath d='M92 3v16M92 11h14M106 3v16'/%3E%3Ccircle cx='128' cy='11' r='8'/%3E%3Cpath d='M128 3a8 8 0 0 1 0 16Z' fill='%231d2f6f'/%3E%3Cpath d='M148 3l16 16M164 3l-16 16M156 3v16'/%3E%3Cpath d='M178 19V3h14M178 11h10'/%3E%3Cpath d='M204 19L213 3L222 19ZM213 3v16'/%3E%3Cpath d='M234 3h16L234 19h16'/%3E%3Ccircle cx='270' cy='11' r='8'/%3E%3Cpath d='M262 11h16'/%3E%3Cpath d='M288 3v16M288 3h8M288 19h8'/%3E%3C/svg%3E") center / 204px 15px no-repeat;
+}
+
+.markdown-body img {
+  display: block;
+  max-width: 100%;
+  margin: calc(1.1em * var(--md2pdf-space)) auto;
+  break-inside: avoid;
+}
+
+.markdown-body .mermaid-diagram {
+  margin: calc(1.2em * var(--md2pdf-space)) 0;
+}
+
+/* Footnotes */
+
+.markdown-body hr.footnotes-sep {
+  display: none;
+}
+.markdown-body .footnotes {
+  margin-top: calc(2em * var(--md2pdf-space));
+  padding-top: 0.6em;
+  border-top: 0.75pt solid var(--md2pdf-rule);
+  font-size: calc(0.88 * var(--md2pdf-font-size));
+  color: var(--md2pdf-muted);
+}
+/* Safari sets the numbers further left than Chrome; less room than this clips them. */
+.markdown-body .footnotes ol {
+  padding-left: 2.6em;
+  list-style-type: decimal;
+}
+.markdown-body .footnotes ol > li::marker {
+  font-weight: 400;
+  color: inherit;
+}
+.markdown-body .footnotes li {
+  margin: calc(0.15em * var(--md2pdf-space)) 0;
+}
+.markdown-body .footnotes p {
+  margin: 0;
+}
+.markdown-body .footnotes .footnote-backref {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A word joiner keeps a footnote mark on the line with the word before it. */
+.markdown-body .footnote-ref::before {
+  content: "\2060";
+}
+
+/* An Obsidian embed (![[Other note]]) that can't be shown: a muted placeholder. */
+.markdown-body .markdown-embed {
+  color: var(--md2pdf-muted);
+  font-style: var(--cipher-italic);
+}
+
+/* <div class="page-break"></div> starts a new page. */
+.markdown-body .page-break {
+  break-after: page;
+}
+
+/* Safari's PDFs copy a ligature as the wrong characters ("The" pastes as "!e", "ffi" as "ﬃ"), so it
+   prints without them. An element's own font-feature-settings or `font` shorthand undoes this; set
+   its features with font-variant-* instead. */
+@media print {
+  @supports (font: -apple-system-body) {
+    .markdown-body {
+      font-feature-settings: "liga" 0, "clig" 0;
+    }
+  }
+}

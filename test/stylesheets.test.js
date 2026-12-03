@@ -33,6 +33,7 @@ for (const [style, marker] of [
   ['wanted', /md2pdf Holtwood One SC/],
   ['letter', /md2pdf Italianno/],
   ['spellbook', /md2pdf Alegreya/],
+  ['cipher', /md2pdf Courier Prime/],
 ]) {
   test(`${style} style renders with its own stylesheet`, () => {
     const dir = workspace();
