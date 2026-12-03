@@ -18,7 +18,8 @@
   /* Colors: --md2pdf-background the paper; --md2pdf-text body text, tick boxes and key outlines;
      --md2pdf-muted secondary text: the subtitle, h6, footnotes, the quote callout and embed
      placeholders; --md2pdf-accent the title, h1, h2, h4, the drop capital, links, quotes, list
-     numerals, table headings and their rule, footnote references and highlighted text;
+     numerals, table headings and their rule, the bar beside a code block, footnote references and
+     highlighted text;
      --md2pdf-rule hairlines: under ##, table rows, inline code and code-block borders, the inner
      frame of callouts and the footnote rule; --md2pdf-surface the background of code. The h3 labels
      are a dark gold of their own, #7d5f12; the ornaments (stars and moons) keep their own violet,
@@ -438,10 +439,6 @@
 }
 .markdown-body .markdown-alert-title + * {
   margin-top: calc(0.35em * var(--md2pdf-space));
-}
-/* A # or ## that opens a quote or a callout takes no space above it. */
-.markdown-body .markdown-alert > :is(h1, h2, h3, h4, h5, h6):first-child {
-  margin-top: 0;
 }
 .markdown-body .markdown-alert > :last-child {
   margin-bottom: 0;
