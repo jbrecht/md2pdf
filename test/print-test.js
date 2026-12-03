@@ -149,13 +149,15 @@ export function respond(path, search = '') {
     const [, style, name] = pageMatch;
     if (!name) return { status: 200, type: TYPES['.html'], body: index(style) };
     if (DOCUMENTS.includes(name)) {
+      const chosen = Object.fromEntries(new URLSearchParams(search));
       try {
-        return { status: 200, type: TYPES['.html'], body: page(style, name, Object.fromEntries(new URLSearchParams(search))) };
+        resolveOptions(style, chosen);
       } catch (err) {
         // An option or choice the style doesn't offer; the message names the ones it does.
         if (err instanceof RangeError) return { status: 404, type: 'text/plain; charset=utf-8', body: `${err.message}\n` };
         throw err;
       }
+      return { status: 200, type: TYPES['.html'], body: page(style, name, chosen) };
     }
   }
   for (const [prefix, dir] of Object.entries(SERVED)) {

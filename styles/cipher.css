@@ -18,11 +18,11 @@
   --md2pdf-space: 1;
   /* Colors: --md2pdf-background the paper and the inside of tick boxes; --md2pdf-text body text, the
      pen line through struck text, the heavy rules of a quote and a table's headings, the bar beside a
-     code block, tick boxes and key outlines; --md2pdf-muted secondary text: the subtitle, h6,
+     code block, h5, tick boxes and key outlines; --md2pdf-muted secondary text: the subtitle, h6,
      footnotes, the quote callout and embed placeholders; --md2pdf-accent the pen: the title, h1, h2,
      h4, links, the wavy line under scrawled emphasis, list numbers, table headings and footnote
-     references; --md2pdf-rule hairlines: a quote's box (the stroke beside a scrawled quote is the pen's), table rows, inline code and code-block
-     borders and the footnote rule; --md2pdf-surface the background of code, white as designed.
+     references; --md2pdf-rule hairlines: a quote's box (the stroke beside a scrawled quote is the
+     pen's), table rows, inline code and code-block borders and the footnote rule; --md2pdf-surface the background of code, white as designed.
      The red, #b3201c, is the style's own: the title's rule, h3, the stroke under bold text, bullets
      and a ticked box. So are the highlighter, #f6e36a, the cipher marks' blue-black,
      #1d2f6f, and each callout's ink. */
@@ -43,11 +43,15 @@
 /* What a lettering sets beside the fonts, since the faces draw at different sizes and only the
    typewriter has a bold and an italic:
    --cipher-title, --cipher-h2, --cipher-h3 the sizes of the title, ## and ###, --cipher-code of code,
-   --cipher-math of formulas and --cipher-th of table headings, as multiples of the body text size (a later # is 0.85 of the title, #### 0.9 of ###);
-   --cipher-track the headings' letter spacing; --cipher-lead the body's line spacing;
-   --cipher-heading-weight the headings' weight; --cipher-bold and --cipher-italic the weight of bold
-   text and the style of emphasis; --cipher-h2-line the line under a ## and --cipher-em-line the one
-   under emphasis; --cipher-clip-font a quote's face;
+   --cipher-math of formulas and --cipher-th of table headings, as multiples of the body text size (a
+   later # is 0.85 of the title, #### 0.9 of ### and a callout's label 0.85 of it);
+   --cipher-track the letter spacing of headings, table headings and callout labels, and
+   --cipher-heading-weight their weight; --cipher-lead the line spacing of body text, and with it of
+   quotes, code blocks and tables, and the height a bullet sits at;
+   --cipher-bold the weight of everything bold: bold text, h5, h6, list numbers, footnote marks and
+   keywords in code; --cipher-italic the style of everything italic: emphasis, comments in code and
+   embed placeholders; --cipher-h2-line the line under a ## and --cipher-em-line the one under
+   emphasis; --cipher-clip-font a quote's face;
    --cipher-strike the pen line through struck text, thinner in the scrawl so its fine strokes still
    read; --cipher-clip-rule and --cipher-clip-bar the box around a quote and the stroke at its left, and
    --cipher-clip-ink that left edge's color. */
@@ -231,6 +235,12 @@
 .markdown-body :is(h1, h2, h3, h4, th, .markdown-alert-title) :is(em, i) {
   font-style: normal;
 }
+/* Code, keys and formulas in a heading, a table heading or a callout label keep their own case and
+   spacing: `npm test` in capitals is another command. */
+.markdown-body :is(h1, h2, h3, h4, th, .markdown-alert-title) :is(code, kbd, .katex) {
+  text-transform: none;
+  letter-spacing: normal;
+}
 /* A # heading: over a red rule. */
 .markdown-body h1 {
   font-size: calc(0.85 * var(--cipher-title) * var(--md2pdf-font-size));
@@ -258,6 +268,10 @@
   text-decoration-line: var(--cipher-h2-line);
   text-decoration-thickness: 1.25pt;
   text-underline-offset: 0.25em;
+}
+/* Bold in a ## takes no red stroke: it would run into the typed heading's own line. */
+.markdown-body h2 :is(strong, b) {
+  text-decoration-line: none;
 }
 .markdown-body h3 {
   font-size: calc(var(--cipher-h3) * var(--md2pdf-font-size));

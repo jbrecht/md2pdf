@@ -11,7 +11,7 @@
    lettering, so these repeat cipher.css's typewriter face and its muted color. They are in Courier
    Prime's regular weight, which the typed body text always loads. A browser's print dialog loads
    only the faces the document uses, so the scrawled lettering, which uses no typewriter, prints
-   these in the computer's own Courier. */
+   these in the computer's own Courier New or Courier. */
 @page {
   margin: 0.95in 1in 0.9in;
   @top-left {
