@@ -1,0 +1,77 @@
+/* Cipher: the print-only rules (page margins, running headers and page numbers). Load after
+   ../cipher.css when printing; a page that only shows the document on screen leaves this out. */
+
+:root {
+  /* The document's first heading, for the running header; set by the renderer or the page showing it. */
+  --document-title: "";
+}
+
+/* From the second page on, the title runs at the top left; every page has its number between two
+   dashes, as a typist numbers pages. Margin boxes don't see the document's variables or its
+   lettering, so these repeat cipher.css's typewriter face and its muted color. They are in Courier
+   Prime's regular weight, which the typed body text always loads. A browser's print dialog loads
+   only the faces the document uses, so the scrawled lettering, which uses no typewriter, prints
+   these in the computer's own Courier New or Courier. */
+@page {
+  margin: 0.95in 1in 0.9in;
+  @top-left {
+    content: var(--document-title);
+    vertical-align: bottom;
+    margin-bottom: 22pt;
+    font-family: "md2pdf Courier Prime", "Courier New", Courier, monospace;
+    font-size: 9pt;
+    color: #5a6072;
+  }
+  @bottom-center {
+    content: "- " counter(page) " -";
+    vertical-align: top;
+    margin-top: 18pt;
+    font-family: "md2pdf Courier Prime", "Courier New", Courier, monospace;
+    font-size: 9pt;
+    color: #5a6072;
+  }
+}
+@page :first {
+  @top-left {
+    content: "";
+  }
+}
+
+html,
+body {
+  margin: 0;
+  background: #fff;
+}
+
+/* A PDF can't be clicked, so a collapsed section prints open, its summary kept with what follows. After it
+   comes a paragraph's space, or its last block's if that is more. A section that ends a quote, callout,
+   table cell, or the last item of a list inside one of those or another list, gives up that space, and so
+   do the sections and last block inside it, up to three sections deep, so none shows inside; at the end of
+   a nested list, the next item is then an item's space away, as after text. */
+.markdown-body details {
+  margin-bottom: calc(0.85em * var(--md2pdf-space));
+}
+.markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child,
+.markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child > :last-child,
+.markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child > details:last-child > :last-child,
+.markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child > details:last-child > details:last-child > :last-child {
+  margin-bottom: 0;
+}
+.markdown-body details::details-content {
+  content-visibility: visible;
+}
+.markdown-body details:not([open]) > summary {
+  list-style-type: disclosure-open;
+}
+.markdown-body details > summary {
+  break-after: avoid;
+}
+
+/* Nothing follows the document's last block, so Safari keeps no space below it: it starts a blank
+   page for that space when it runs past the end of a page. Only Safari, since Chrome's margin-trim
+   also drops the space above a block that a page break moves. */
+@supports (font: -apple-system-body) {
+  .markdown-body {
+    margin-trim: block-end;
+  }
+}

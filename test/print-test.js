@@ -5,7 +5,9 @@
 //
 // Each page links the style's screen and print CSS, so its fonts resolve as they do on md2pdf.me, sets the
 // running header's title the way buildDocument does, and is built when it's requested: nothing is written
-// to disk, and an edited style or fixture shows on the next reload. Serves on 127.0.0.1:3901 only.
+// to disk, and an edited style or fixture shows on the next reload. A style's options go in the address,
+// /cipher/sample.html?lettering=scrawled&paper=themed, and its index links each choice. Serves on
+// 127.0.0.1:3901 only.
 
 import { spawnSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
@@ -16,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import hljs from 'highlight.js';
 import katex from 'katex';
 import { buildDocument, createRenderer, escapeHtml, titleOf } from '../lib/render.js';
+import { optionFiles, options, resolveOptions } from '../lib/styles.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -71,21 +74,28 @@ const EQUATION_NUMBERS = `
 .markdown-body section.eqno > eqn { flex: 1; margin-left: 3em; }
 .markdown-body section.eqno > span { width: 3em; text-align: right; }`;
 
-// One style's page for one document, as an HTML string.
-export function page(style, name) {
+// One style's page for one document, as an HTML string. `chosen` is the style's options for it,
+// { <option>: <choice> }; one the style doesn't offer throws a RangeError.
+export function page(style, name, chosen = {}) {
   if (!isStyle(style)) throw new Error(`print-test: no style named ${JSON.stringify(style)}`);
   if (!DOCUMENTS.includes(name)) throw new Error(`print-test: no document named ${JSON.stringify(name)}`);
   const markdown = readFileSync(join(ROOT, 'test', 'fixtures', `${name}.md`), 'utf8');
+  const resolved = resolveOptions(style, chosen);
+  const files = optionFiles(style, resolved);
+  // The order buildDocument's callers use: the style, a choice's own sheets, the print file, the choice's.
   const sheets = [
     ...(style === 'github' ? ['/github-markdown-css/github-markdown-light.css'] : []),
     `/styles/${style}.css`,
+    ...files.css.map((file) => `/styles/${file}`),
     `/styles/print/${style}.css`,
+    ...files.printCss.map((file) => `/styles/${file}`),
     '/katex/katex.min.css',
   ];
   const bodyHtml = createRenderer({ hljs, math: { katex } }).render(markdown);
   return buildDocument({
     bodyHtml,
     title: titleOf(markdown, name),
+    options: resolved,
     css: /<eqn?>/.test(bodyHtml) ? EQUATION_NUMBERS : '',
     // The page's own links and the fixtures' images resolve against test/fixtures, as the CLI resolves them
     // against the Markdown file's folder.
@@ -99,12 +109,16 @@ export function page(style, name) {
 // A list of pages: one style's, or every style's.
 export function index(style) {
   const styles = style ? [style] : STYLES;
-  const rows = styles
-    .map(
-      (s) =>
-        `<tr><th>${s}</th>${DOCUMENTS.map((d) => `<td><a href="/${s}/${d}.html">${d}</a></td>`).join('')}</tr>`,
-    )
-    .join('\n');
+  const row = (s, label, query) =>
+    `<tr><th>${label}</th>${DOCUMENTS.map((d) => `<td><a href="/${s}/${d}.html${query}">${d}</a></td>`).join('')}</tr>`;
+  // A style's own index adds a row for each choice of each of its options, but the defaults.
+  const choices = (s) =>
+    Object.entries(options[s] ?? {}).flatMap(([name, option]) =>
+      Object.keys(option.choices)
+        .filter((choice) => choice !== option.default)
+        .map((choice) => row(s, `${name}=${choice}`, `?${name}=${choice}`)),
+    );
+  const rows = styles.flatMap((s) => [row(s, s, ''), ...(style ? choices(s) : [])]).join('\n');
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -126,14 +140,25 @@ ${rows}
 </html>`;
 }
 
-// The response to a GET of `path`: { status, type, body }.
-export function respond(path) {
+// The response to a GET of `path`: { status, type, body }. `search` is the address's query, which names a
+// page's options.
+export function respond(path, search = '') {
   if (path === '/') return { status: 200, type: TYPES['.html'], body: index() };
   const pageMatch = /^\/([a-z]+)\/(?:([a-z-]+)\.html)?$/.exec(path);
   if (pageMatch && isStyle(pageMatch[1])) {
     const [, style, name] = pageMatch;
     if (!name) return { status: 200, type: TYPES['.html'], body: index(style) };
-    if (DOCUMENTS.includes(name)) return { status: 200, type: TYPES['.html'], body: page(style, name) };
+    if (DOCUMENTS.includes(name)) {
+      const chosen = Object.fromEntries(new URLSearchParams(search));
+      try {
+        resolveOptions(style, chosen);
+      } catch (err) {
+        // An option or choice the style doesn't offer; the message names the ones it does.
+        if (err instanceof RangeError) return { status: 404, type: 'text/plain; charset=utf-8', body: `${err.message}\n` };
+        throw err;
+      }
+      return { status: 200, type: TYPES['.html'], body: page(style, name, chosen) };
+    }
   }
   for (const [prefix, dir] of Object.entries(SERVED)) {
     if (!path.startsWith(prefix)) continue;
@@ -174,14 +199,17 @@ async function serve(style) {
   }
   const server = createServer((req, res) => {
     let path;
+    let search = '';
     try {
-      path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      const url = new URL(req.url, 'http://x');
+      path = decodeURIComponent(url.pathname);
+      search = url.search;
     } catch {
       path = '';
     }
     let reply;
     try {
-      reply = respond(path);
+      reply = respond(path, search);
     } catch (err) {
       reply = { status: 500, type: 'text/plain; charset=utf-8', body: `${err.stack}\n` };
       console.error(err);

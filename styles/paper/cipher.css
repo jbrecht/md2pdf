@@ -1,0 +1,10 @@
+/* Cipher's themed paper: aged, yellowed paper in place of white. Load after ../cipher.css, and when
+   printing load print/cipher.css as well. */
+
+/* :where() keeps these as easy to override as cipher.css's own defaults; coming later, they win
+   over those. */
+:where(.markdown-body) {
+  --md2pdf-background: #f1e8cd;
+  --md2pdf-rule: #9a9078;
+  --md2pdf-surface: #f1e8cd;
+}

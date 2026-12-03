@@ -1,0 +1,13 @@
+/* Cipher's themed paper when printing: the paper color to the edges of every page. Load after
+   ../../print/cipher.css and ../cipher.css. Only Chrome paints a background set on @page. */
+
+/* @page and the root don't see the document's variables, so these repeat ../cipher.css's
+   --md2pdf-background. */
+@page {
+  background: #f1e8cd;
+}
+
+html,
+body {
+  background: #f1e8cd;
+}

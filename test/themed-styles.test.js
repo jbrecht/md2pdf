@@ -750,3 +750,75 @@ test('spellbook style never fakes a bold or an italic in its one-weight letterin
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// Each lettering of the cipher style: the faces Chrome embeds for it, and the ones it must not.
+const CIPHER_LETTERINGS = {
+  typed: { has: ['CourierPrime-Regular', 'CourierPrime-Bold', 'CourierPrime-Italic', 'CourierPrime-BoldItalic', 'OldStandardTT-Regular'], not: ['ReenieBeanie', 'CoveredByYourGrace'] },
+  // The page number is typewritten in every lettering, so the scrawl embeds Courier Prime's regular for it.
+  scrawled: { has: ['ReenieBeanie', 'CourierPrime-Regular'], not: ['CourierPrime-Bold', 'CourierPrime-Italic', 'CourierPrime-BoldItalic', 'OldStandardTT-Regular', 'CoveredByYourGrace'] },
+  'felt-tip': { has: ['CoveredByYourGrace', 'CourierPrime-Regular', 'CourierPrime-Bold', 'CourierPrime-Italic', 'CourierPrime-BoldItalic', 'OldStandardTT-Regular'], not: ['ReenieBeanie'] },
+};
+
+test('cipher style prints each lettering with its bundled fonts, and only that lettering', () => {
+  assert.deepEqual(Object.keys(options.cipher.lettering.choices), Object.keys(CIPHER_LETTERINGS));
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# The Letter\n\nPlain, **bold**, *italic* and ***both***.\n\n## A demand\n\n> A clipping.\n\n```js\nconst a = 1; // note\n```\n\n> [!note]\n> Text.\n');
+    for (const [lettering, faces] of Object.entries(CIPHER_LETTERINGS)) {
+      const r = run('-s', 'cipher', '--option', `lettering=${lettering}`, '-o', join(dir, `${lettering}.pdf`), join(dir, 'one.md'));
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stderr, '');
+      const fonts = pdfFonts(join(dir, `${lettering}.pdf`));
+      for (const face of faces.has) assert.ok(fonts.includes(face), `${lettering}: ${face} not in ${fonts}`);
+      for (const face of faces.not) assert.ok(!fonts.includes(face), `${lettering}: ${face} in ${fonts}`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('cipher style never fakes a bold or an italic in its one-weight letterings', () => {
+  // Reenie Beanie and Covered By Your Grace have one weight and no italic; Safari fakes a bold by drawing the
+  // letters several times, repeating the PDF's text.
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const md = createRenderer({ hljs });
+    const body = md.render([
+      '# A **bold** and *italic* title', 'Some **bold** and *italic* text.', '## A **bold** and *italic* demand[^1]', '### A **bold** and *italic* label',
+      '| **Name** |\n|---|\n| **x** |',
+      '> A **bold** and *italic* clipping.',
+      '```js\nconst a = 1; // note\n```',
+      '> [!note] Is it **done** *yet*?\n> Not yet.',
+      '[^1]: In ink.',
+    ].join('\n\n'));
+    const article = (lettering) => `<article class="markdown-body" id="${lettering}"${lettering === 'typed' ? '' : ` data-md2pdf-option-lettering="${lettering}"`}>${body}</article>`;
+    writeFileSync(join(dir, 'bold.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('cipher')}</style></head>
+<body>${Object.keys(CIPHER_LETTERINGS).map(article).join('\n')}
+<script>
+  const weights = { h1: 'h1 strong', h2: 'h2 strong', mark: 'h2 .footnote-ref a', h3: 'h3 strong', th: 'th strong', title: '.markdown-alert-title strong', p: ':scope > p > strong', td: 'td strong', quote: 'blockquote strong', keyword: '.hljs-keyword' };
+  const styles = { h1Em: 'h1 em', h2Em: 'h2 em', titleEm: '.markdown-alert-title em', p: ':scope > p > em', quote: 'blockquote em', comment: '.hljs-comment' };
+  const read = (root, sels, prop) => Object.fromEntries(Object.entries(sels).map(([what, sel]) => [what, getComputedStyle(root.querySelector(sel))[prop]]));
+  window.probeOut = Object.fromEntries([...document.querySelectorAll('article')].map((root) => [root.id, { weight: read(root, weights, 'fontWeight'), style: read(root, styles, 'fontStyle'),
+    emLine: getComputedStyle(root.querySelector(':scope > p > em')).textDecorationLine, boldLine: getComputedStyle(root.querySelector(':scope > p > strong')).textDecorationLine }]));
+</script></body></html>`);
+    const got = probeInChrome(join(dir, 'bold.html'), dir);
+    // Typed: Courier Prime has a real bold and italic, and the headings are bold already.
+    for (const what of ['h1', 'h2', 'mark', 'h3', 'th', 'title', 'p', 'td', 'quote', 'keyword']) assert.equal(got.typed.weight[what], '700', `typed ${what}`);
+    for (const what of ['h1Em', 'h2Em', 'titleEm']) assert.equal(got.typed.style[what], 'normal', `typed ${what}`);
+    for (const what of ['p', 'quote', 'comment']) assert.equal(got.typed.style[what], 'italic', `typed ${what}`);
+    assert.equal(got.typed.emLine, 'none');
+    // Scrawled: nothing is bold or italic anywhere; emphasis is a line under the words.
+    for (const [what, weight] of Object.entries(got.scrawled.weight)) assert.equal(weight, '400', `scrawled ${what}`);
+    for (const [what, style] of Object.entries(got.scrawled.style)) assert.equal(style, 'normal', `scrawled ${what}`);
+    assert.equal(got.scrawled.emLine, 'underline');
+    // Felt-tip headings: the headings, table headings and callout labels have one weight; the typed text keeps its own.
+    for (const what of ['h1', 'h2', 'mark', 'h3', 'th', 'title']) assert.equal(got['felt-tip'].weight[what], '400', `felt-tip ${what}`);
+    for (const what of ['p', 'td', 'quote', 'keyword']) assert.equal(got['felt-tip'].weight[what], '700', `felt-tip ${what}`);
+    for (const what of ['h1Em', 'h2Em', 'titleEm']) assert.equal(got['felt-tip'].style[what], 'normal', `felt-tip ${what}`);
+    assert.equal(got['felt-tip'].style.p, 'italic');
+    // Bold is underlined in every lettering: in the scrawl it is the only sign of it.
+    for (const lettering of Object.keys(CIPHER_LETTERINGS)) assert.equal(got[lettering].boldLine, 'underline', lettering);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
