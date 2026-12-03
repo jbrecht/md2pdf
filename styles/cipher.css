@@ -48,7 +48,8 @@
    --cipher-heading-weight the headings' weight; --cipher-bold and --cipher-italic the weight of bold
    text and the style of emphasis; --cipher-h2-line the line under a ## and --cipher-em-line the one
    under emphasis; --cipher-clip-font a quote's face;
-   --cipher-clip-rule and --cipher-clip-bar the box around a quote and the stroke at its left, and
+   --cipher-strike the pen line through struck text, thinner in the scrawl so its fine strokes still
+   read; --cipher-clip-rule and --cipher-clip-bar the box around a quote and the stroke at its left, and
    --cipher-clip-ink that left edge's color. */
 :where(.markdown-body) {
   --cipher-title: 1.8;
@@ -64,6 +65,7 @@
   --cipher-italic: italic;
   --cipher-h2-line: underline;
   --cipher-em-line: none;
+  --cipher-strike: 0.14em;
   --cipher-clip-font: "md2pdf Old Standard TT", "Times New Roman", Times, serif;
   --cipher-clip-rule: 0.75pt;
   --cipher-clip-bar: 0pt;
@@ -92,6 +94,7 @@
   --cipher-italic: normal;
   --cipher-h2-line: none;
   --cipher-em-line: underline;
+  --cipher-strike: 0.06em;
   --cipher-clip-font: "md2pdf Reenie Beanie", "Bradley Hand", "Comic Sans MS", cursive;
   --cipher-clip-rule: 0pt;
   --cipher-clip-bar: 2.25pt;
@@ -385,7 +388,7 @@
 .markdown-body s,
 .markdown-body del {
   text-decoration: line-through var(--md2pdf-text);
-  text-decoration-thickness: 0.14em;
+  text-decoration-thickness: var(--cipher-strike);
 }
 .markdown-body mark {
   padding: 0 0.15em;
