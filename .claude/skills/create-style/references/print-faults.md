@@ -40,6 +40,7 @@ When you find a new one, add it under its feature, in the same PR as the style t
 ## Frames, borders and ornaments
 
 - **Anything drawn outside its box prints in the wrong place.** In Chrome, an `outline` with a positive offset, or an outer shadow, prints its top edge at the foot of the previous page when the block moves to the next one. In Firefox, an inset `box-shadow` prints unevenly. For a double frame use a `border` plus an `outline` with a negative `outline-offset`, as Elvish's callouts do.
+- **Safari prints a thin `double` border as one thick bar** at ordinary zoom: a 3pt double leaves a 1pt gap that fills in. Draw the second line as a solid `linear-gradient(c, c)` layer inside the box, with the gap you want (Cipher's quote, #203).
 - **Chrome prints a solid block beside an element with a CSS mask.** Use SVG data-URL backgrounds.
 - **Firefox splits an `hr` ornament across pages** without `break-inside: avoid`.
 - **Safari prints a gradient's `transparent` stops black**, and drops the horizontal lines of a gradient grid. Draw segmented bars as separate solid layers, `linear-gradient(c, c)` with a position and size each, and grids as an SVG tile in a solid colour. No alpha (Cyberpunk, #71).

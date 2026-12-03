@@ -403,7 +403,10 @@
   margin: calc(1.1em * var(--md2pdf-space)) 0;
   padding: 0.7em 1em;
   border: var(--cipher-clip-rule) solid var(--md2pdf-rule);
-  border-top: calc(4 * var(--cipher-clip-rule)) double var(--md2pdf-text);
+  /* A double rule at the top: the border and a second line inside it, a solid layer. A `double`
+     border this thin prints from Safari as one thick bar at ordinary zoom. */
+  border-top: calc(1.5 * var(--cipher-clip-rule)) solid var(--md2pdf-text);
+  background: linear-gradient(var(--md2pdf-text), var(--md2pdf-text)) 0 1.5pt / 100% var(--cipher-clip-rule) no-repeat;
   border-left: calc(var(--cipher-clip-rule) + var(--cipher-clip-bar)) solid var(--cipher-clip-ink);
   font-family: var(--cipher-clip-font);
   line-height: calc(1 + 0.8 * var(--cipher-lead) * var(--md2pdf-leading));
