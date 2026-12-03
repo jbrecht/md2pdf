@@ -2,6 +2,8 @@
 
 The Markdown renderer, styles and macOS CLI behind md2pdf.me, published to npm as `@threepenny/md2pdf`. The README covers usage, embedding and development. `npm test` runs the end-to-end tests and needs Google Chrome; `npm run demo` serves the embedding demo on port 3900, and `npm run print-test -- <style>` a style's print test pages on 3901.
 
+To build a style or change one, load the `create-style` skill first (`.claude/skills/create-style/`).
+
 ## Roadmap
 
 md2pdf has no Project of its own. Its issues live on the "md2pdf.me Roadmap" Project (https://github.com/users/jbrecht/projects/5) beside the site's, and that Project is linked to this repo, so `kit:roadmap` finds it. md2pdf.me's CLAUDE.md describes how the board is run; the same rules apply here:
