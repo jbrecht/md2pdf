@@ -90,3 +90,29 @@ test('print-test refuses unknown styles and documents, and paths outside what it
   }
   assert.equal(respond('/test/fixtures/sample.md').body.toString(), readFileSync(join(FIXTURES, 'sample.md'), 'utf8'));
 });
+
+test("a print-test page takes its style's options from the address, and the style's index links each choice", () => {
+  const plain = respond('/cipher/sample.html').body;
+  assert.ok(!plain.includes('data-md2pdf-option-'));
+  assert.ok(!plain.includes('/styles/paper/'));
+  const chosen = respond('/cipher/sample.html', '?lettering=scrawled&paper=themed');
+  assert.equal(chosen.status, 200);
+  assert.match(chosen.body, /<article[^>]* data-md2pdf-option-lettering="scrawled"/);
+  // The paper's sheets come after the style's own, each of which is served.
+  const sheets = [...chosen.body.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(sheets, ['/styles/cipher.css', '/styles/paper/cipher.css', '/styles/print/cipher.css', '/styles/paper/print/cipher.css', '/katex/katex.min.css']);
+  for (const href of sheets) assert.equal(respond(href).status, 200, href);
+  // A default choice is the page as it is without it.
+  assert.equal(respond('/cipher/sample.html', '?lettering=typed&paper=white').body, plain);
+  // What the style doesn't offer is refused, with the choices it has.
+  for (const search of ['?lettering=crayon', '?hand=quill']) {
+    const refused = respond('/cipher/sample.html', search);
+    assert.equal(refused.status, 404, search);
+    assert.match(refused.body, /lettering/, search);
+  }
+  assert.equal(respond('/classic/sample.html', '?paper=themed').status, 404);
+  const one = respond('/cipher/').body;
+  for (const query of ['?lettering=scrawled', '?lettering=felt-tip', '?paper=themed']) assert.ok(one.includes(`href="/cipher/sample.html${query}"`), query);
+  assert.ok(!one.includes('?lettering=typed'));
+  assert.ok(!respond('/').body.includes('?lettering='));
+});
