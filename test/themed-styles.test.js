@@ -461,6 +461,51 @@ test("newspaper style scales a tall picture to the printed page's height, and ke
   }
 });
 
+test('newspaper style prints a Mermaid diagram across both columns, and a list, quote or callout that holds one (#194)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const diagram = '```mermaid\nflowchart LR\n```';
+    const quoted = diagram.replaceAll('\n', '\n> ');
+    const html = createRenderer({ hljs }).render(`# The Paper\n\nVol. 1\n\nA story in its column.\n\n${diagram}\n\n- An item:\n\n  ${diagram.replaceAll('\n', '\n  ')}\n\n> ${quoted}\n\n> [!NOTE]\n> ${quoted}\n`);
+    // md2pdf.me swaps each code block for the diagram Mermaid draws, an SVG as wide as its box allows, and
+    // gives it this rule of its own.
+    writeFileSync(join(dir, 'diagrams.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('newspaper')}
+.markdown-body .mermaid-diagram svg { max-width: 100%; height: auto; }</style></head>
+<body><article class="markdown-body">${html}</article>
+<script>
+  for (const code of document.querySelectorAll('pre > code.language-mermaid')) {
+    const figure = document.createElement('figure');
+    figure.className = 'mermaid-diagram';
+    figure.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 700 100" style="max-width: 700px"><rect width="700" height="100" fill="#345"/></svg>';
+    code.parentElement.replaceWith(figure);
+  }
+  const turnOn = (rules) => {
+    for (const rule of rules) {
+      if (rule instanceof CSSMediaRule && rule.media.mediaText === 'print') rule.media.mediaText = 'all';
+      if (rule.cssRules) turnOn(rule.cssRules);
+    }
+  };
+  for (const sheet of document.styleSheets) turnOn(sheet.cssRules);
+  window.probeOut = {
+    columns: getComputedStyle(document.querySelector('.markdown-body')).columnCount,
+    column: [...document.querySelectorAll('p')].find((p) => p.textContent === 'A story in its column.').getBoundingClientRect().width,
+    diagrams: [...document.querySelectorAll('.mermaid-diagram svg')].map((svg) => ({
+      in: svg.closest('.markdown-alert, li, blockquote')?.tagName.toLowerCase() ?? 'body',
+      width: svg.getBoundingClientRect().width,
+    })),
+  };
+</script></body></html>`);
+    const out = probeInChrome(join(dir, 'diagrams.html'), dir);
+    assert.equal(out.columns, '2', 'the print rules are on');
+    assert.deepEqual(out.diagrams.map((d) => d.in), ['body', 'li', 'blockquote', 'div']);
+    for (const d of out.diagrams) {
+      assert.ok(d.width > 1.5 * out.column, `${d.in}: the diagram prints ${d.width}px wide, in a ${out.column}px column`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("cyberpunk style numbers only the document's own ## sections", () => {
   const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
   try {

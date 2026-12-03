@@ -765,7 +765,8 @@
 }
 
 /* Printed, the text runs in two columns, or one on paper too narrow for two. The nameplate, the
-   dateline, headlines and their decks, telegrams, tables, rules and the footnotes run across both.
+   dateline, headlines and their decks, telegrams, tables, diagrams, rules and the footnotes run across
+   both.
    On screen it stays one column: two would have to be read down the whole story and back up. */
 :where(.markdown-body) {
   /* The printed columns, declared outside the print rules for the script that fits tables, which runs
@@ -779,7 +780,13 @@
     columns: var(--md2pdf-print-columns);
     column-gap: var(--md2pdf-print-column-gap);
   }
-  .markdown-body > :is(h1, h1:first-child + p, h2, h2 + .markdown-italic-line, h1 + .markdown-italic-line, pre, table, hr, .footnotes, .page-break) {
+  .markdown-body > :is(h1, h1:first-child + p, h2, h2 + .markdown-italic-line, h1 + .markdown-italic-line, pre, table, .mermaid-diagram, hr, .footnotes, .page-break) {
+    column-span: all;
+  }
+  /* Every diagram runs across both columns: one as wide as the page, scaled down to a column, prints
+     its labels too small to read. A list, quote, callout or collapsed section that holds one runs
+     across with it. */
+  .markdown-body > :has(.mermaid-diagram) {
     column-span: all;
   }
   /* A table is fitted to the page's width, not a column's, so a list, quote, callout or collapsed
