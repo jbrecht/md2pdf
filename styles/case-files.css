@@ -613,9 +613,8 @@
 
 .markdown-body table {
   width: 100%;
-  /* Separate borders, each cell drawing its right and bottom line and the table its top and left: a
-     collapsed outer border lies half outside the table, and Chrome's print dialog clips it at the
-     edge of the text. */
+  /* Separate borders, each cell drawing its right and bottom line and the table its top and left,
+     so every line lies inside the table: a collapsed outer border lies half outside it. */
   border-collapse: separate;
   border-spacing: 0;
   border-top: 0.75pt solid var(--md2pdf-text);
