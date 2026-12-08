@@ -1,0 +1,11 @@
+/* Case Files' themed paper: the manila of the folder itself in place of white. Load after
+   ../case-files.css, and when printing load print/case-files.css as well. */
+
+/* :where() keeps these as easy to override as case-files.css's own defaults; coming later, they win
+   over those. The folder label, file notes and the log's heading row darken to stay apart from the
+   page; a printout and a clipped picture stay white, as paper laid in the folder. */
+:where(.markdown-body) {
+  --md2pdf-background: #f3e6c4;
+  --md2pdf-rule: #8a7f68;
+  --md2pdf-surface: #e4cd96;
+}

@@ -1,0 +1,8 @@
+/* Case Files with no marking, when printing: nothing at the head of the page. Load after
+   ../../print/case-files.css. Only Chrome draws page-margin boxes. */
+
+@page {
+  @top-center {
+    content: none;
+  }
+}

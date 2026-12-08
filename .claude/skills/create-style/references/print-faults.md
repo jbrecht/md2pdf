@@ -44,6 +44,8 @@ When you find a new one, add it under its feature, in the same PR as the style t
 - **Chrome prints a solid block beside an element with a CSS mask.** Use SVG data-URL backgrounds.
 - **Firefox splits an `hr` ornament across pages** without `break-inside: avoid`.
 - **Safari prints a gradient's `transparent` stops black**, and drops the horizontal lines of a gradient grid. Draw segmented bars as separate solid layers, `linear-gradient(c, c)` with a position and size each, and grids as an SVG tile in a solid colour. No alpha (Cyberpunk, #71).
+- **An ornament on a floated picture travels with it only if it belongs to the float.** Case Files clips a picture to the side of the page: the paragraph holding the picture is the float, and the paperclip is that paragraph's `::before`, so a page break that moves the picture moves the clip too. Blocks with a border or a fill (headings, quotes, callouts, code, tables, rules) `clear` the float, or their box runs under the picture (#206).
+- **A slanted edge drawn as a hard-stop diagonal gradient** (`linear-gradient(to top right, c1 50%, c2 50%)`, two solid colours) printed from the CLI as a plain rectangle, with a seam beside the layer next to it; the cause wasn't pinned down (Case Files' folder tab, #206). `clip-path: polygon(…)` on the box itself, filled with one solid colour, printed in Chrome and through WebKit; it clips only the box's own painting.
 - Draw task-list boxes with `appearance: none`; the border and the ticked fill need at least 3:1 contrast against the page.
 
 ## Headings, counters and containers

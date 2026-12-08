@@ -1,0 +1,13 @@
+/* Case Files' themed paper when printing: the manila to the edges of every page. Load after
+   ../../print/case-files.css and ../case-files.css. Only Chrome paints a background set on @page. */
+
+/* @page and the root don't see the document's variables, so these repeat ../case-files.css's
+   --md2pdf-background. */
+@page {
+  background: #f3e6c4;
+}
+
+html,
+body {
+  background: #f3e6c4;
+}
