@@ -962,3 +962,45 @@ test('case-files style stamps the title with the chosen marking, and its print f
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('case-files style draws a clipped picture that fails to load as an empty print (#208)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    copyFileSync(join(FIXTURES, 'images', 'bar.png'), join(dir, 'bar.png'));
+    const md = createRenderer({ hljs });
+    writeFileSync(join(dir, 'prints.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('case-files')}</style></head>
+<body><article class="markdown-body">${md.render([
+      '![Polaroid of the station wagon](missing.webp) Exhibit 1.', '![](missing-too.png) Exhibit 2.', '![Bar](bar.png) Exhibit 3.',
+    ].join('\n\n'))}</article>
+<script>
+  window.probeOut = () => [...document.querySelectorAll('img')].map((img) => {
+    const s = getComputedStyle(img);
+    const box = img.getBoundingClientRect();
+    const inner = (size, ...sides) => Math.round(size - sides.reduce((sum, side) => sum + parseFloat(s[side]), 0));
+    return {
+      width: inner(box.width, 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'),
+      height: inner(box.height, 'paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'),
+      naturalWidth: img.naturalWidth,
+      fontSize: s.fontSize,
+      padding: parseFloat(s.paddingTop),
+      marginBottom: parseFloat(s.marginBottom),
+      paragraphEm: parseFloat(getComputedStyle(img.parentElement).fontSize),
+    };
+  });
+</script></body></html>`);
+    const [missing, missingNoAlt, bar] = probeInChrome(join(dir, 'prints.html'), dir, { afterLoad: true });
+    // Not a box one or two lines tall with the clip over its words: an empty frame in a print's shape.
+    for (const [what, frame] of Object.entries({ missing, missingNoAlt })) {
+      assert.equal(frame.naturalWidth, 0, `${what} loaded`);
+      assert.ok(Math.abs(frame.width / frame.height - 4 / 3) < 0.02, `${what}: ${frame.width} x ${frame.height}`);
+      assert.equal(frame.fontSize, '0px', `${what}'s alt text is drawn`);
+    }
+    // A picture that loads keeps its own shape, and its white border and the gap under it are still in the caption's em.
+    assert.equal(bar.naturalWidth, 120);
+    assert.ok(Math.abs(bar.width / bar.height - 3) < 0.05, `bar: ${bar.width} x ${bar.height}`);
+    assert.ok(Math.abs(bar.padding - bar.paragraphEm / 2) < 0.01, `padding ${bar.padding}, em ${bar.paragraphEm}`);
+    assert.ok(Math.abs(bar.marginBottom - 0.4 * bar.paragraphEm) < 0.01, `margin ${bar.marginBottom}, em ${bar.paragraphEm}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
