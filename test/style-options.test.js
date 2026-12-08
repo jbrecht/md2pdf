@@ -104,10 +104,31 @@ function fontMismatches(css, offered = {}) {
   return found;
 }
 
+// Whether a stylesheet only words the page's margin boxes: @page rules alone, setting at least one margin box,
+// such as the words at the head of each page, which no element of the document shows. An unclosed rule isn't.
+function pageHeadOnly(css) {
+  let rest = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [];
+  for (let at = rest.search(/@page\b/); at !== -1; at = rest.search(/@page\b/)) {
+    let depth = 0;
+    let end = rest.indexOf('{', at);
+    for (; end !== -1 && end < rest.length; end++) {
+      if (rest[end] === '{') depth++;
+      else if (rest[end] === '}' && --depth === 0) break;
+    }
+    if (end === -1 || end === rest.length) return false;
+    rules.push(rest.slice(at, end + 1));
+    rest = rest.slice(0, at) + rest.slice(end + 1);
+  }
+  return rest.trim() === '' && rules.some((rule) => /@(?:top|bottom|left|right)-[a-z-]+\s*\{/.test(rule));
+}
+
 // In Chrome: how many elements each choice changes, as { "name=choice": count }, with a plain document last.
 // For a choice without files, that is its attribute against a plain document. For one with files, each file
 // is counted on its own against the attribute alone, and the count is the least of them, so every file has
-// to change something. Each document is a page of its own, since a stylesheet applies to the whole page.
+// to change something. A print file that only words the margin boxes changes nothing a document shows, so it
+// isn't counted: its choice is counted as one without files, by its attribute.
+// Each document is a page of its own, since a stylesheet applies to the whole page.
 function changedByChoice(css, offered, dir = join(ROOT, 'styles')) {
   const pairs = Object.entries(offered).flatMap(([name, option]) => Object.keys(option.choices).map((choice) => [name, choice]));
   const work = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
@@ -120,7 +141,8 @@ function changedByChoice(css, offered, dir = join(ROOT, 'styles')) {
     const counted = pairs.map((pair) => {
       const facts = offered[pair[0]].choices[pair[1]];
       const alone = frames.push({ html: page(pair), against: 0 }) - 1;
-      const files = [facts.css, facts.printCss].filter(Boolean).map((file) => frames.push({ html: page(pair, file), against: alone }) - 1);
+      const files = [facts.css, facts.printCss].filter(Boolean).filter((file) => !pageHeadOnly(readFileSync(join(dir, file), 'utf8')))
+        .map((file) => frames.push({ html: page(pair, file), against: alone }) - 1);
       return files.length ? files : [alone];
     });
     const plain = frames.push({ html: page(null), against: 0 }) - 1;
@@ -143,6 +165,15 @@ function changedByChoice(css, offered, dir = join(ROOT, 'styles')) {
     rmSync(work, { recursive: true, force: true });
   }
 }
+
+test("a print file that only words the page's margin boxes is told from one that does more", () => {
+  assert.ok(pageHeadOnly('/* head */\n@page {\n  @top-center { content: "SECRET"; }\n}\n'));
+  assert.ok(pageHeadOnly('@page { margin: 1in; }\n@page :first { @top-left { content: ""; } }'));
+  assert.ok(!pageHeadOnly('@page { background: red; }'));
+  assert.ok(!pageHeadOnly('@page { @top-center { content: "x"; } }\nhtml, body { background: #fff; }'));
+  assert.ok(!pageHeadOnly('html { color: red; }'));
+  assert.ok(!pageHeadOnly('@page { @top-center { content: "x"; }'));
+});
 
 test("a style's CSS and its listed options agree, and the check can tell when they don't", () => {
   const check = (css, offered) => mismatches(css, offered, SAMPLER_DIR);
