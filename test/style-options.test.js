@@ -224,6 +224,9 @@ test('every choice but the default changes the document, and the default changes
     assert.deepEqual([stillIdle['hand=scrawl'], stillIdle['paper=aged']], [0, 0]);
     assert.equal(changedByChoice(SAMPLER_CSS, aged({ css: 'works.css', printCss: 'page-only.css' }), dir)['paper=aged'], 0);
     assert.ok(changedByChoice(SAMPLER_CSS, aged({ printCss: 'works.css' }), dir)['paper=aged'] > 0);
+    // A print file that only words the page head is judged by the attribute, so with no rule for it the choice changes nothing.
+    writeFileSync(join(dir, 'head-only.css'), '@page { @top-center { content: "AGED"; } }');
+    assert.equal(changedByChoice(SAMPLER_CSS, aged({ printCss: 'head-only.css' }), dir)['paper=aged'], 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

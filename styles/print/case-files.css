@@ -7,11 +7,11 @@
 }
 
 /* The classification at the head of every page, in red stencil; from the second page on, the title
-   at the foot on the left, and every page's number on the right. Margin boxes don't see the document's variables or its marking, so these repeat
-   case-files.css's colors and faces, and each marking's own print file, in marking/print/, names its
-   word. A print dialog loads only the faces the document uses: a document with no title and no
-   callout uses no stencil, and the marking falls back to the typewriter, which the body always
-   loads. */
+   at the foot on the left, and every page's number on the right. Margin boxes don't see the
+   document's variables or its marking, so these repeat case-files.css's colors and faces, and each
+   marking's own print file, in ../marking/print/, names its word. A print dialog loads only the
+   faces the document uses: a document with no title and no callout uses no stencil, and the
+   marking falls back to the typewriter, which the body always loads. */
 @page {
   margin: 1in 1in 0.95in;
   @top-center {
@@ -33,6 +33,8 @@
   }
   @bottom-right {
     content: "Page " counter(page);
+    white-space: nowrap;
+    padding-left: 1.5em;
     vertical-align: top;
     margin-top: 19pt;
     font-family: "md2pdf Courier Prime", "Courier New", Courier, monospace;

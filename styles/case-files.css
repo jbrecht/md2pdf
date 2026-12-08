@@ -1,5 +1,5 @@
 /* Case Files: a typed report pulled from a police or intelligence agency's case folder. White paper,
-   typewriter text, the title on a manila folder label under a red stencil tab, numbered sections,
+   typewriter text, the title on a manila folder label under a tab stencilled in red, numbered sections,
    callouts as file notes, tables as an evidence log, code as a green-bar computer printout, and a
    picture clipped to the side of the page. The `marking` option chooses the classification stamped on
    the title: Confidential, Secret, Top Secret or none. */
@@ -16,16 +16,18 @@
   --md2pdf-leading: 1;
   --md2pdf-space: 1;
   /* Colors: --md2pdf-background the paper and the inside of tick boxes;
-     --md2pdf-text body text, headings, the fill of a ticked box, the line through struck text,
-     the file-note border, table lines, the rule's dashes and key outlines; --md2pdf-muted secondary
-     text: the subtitle, h6, footnotes, the quote callout's stamp and embed placeholders;
-     --md2pdf-accent the stamp red: the title's tab label, the marking stamp, list numbers, footnote
-     references and the border of warning and caution notes; --md2pdf-rule hairlines: inline code's
-     box, a picture's edge and the footnote rule; --md2pdf-surface the manila of the title's folder
-     label, file notes and the evidence log's heading row.
-     The style's own colors are the carbon-copy blue of links and quotes, #2c3e75; the highlighter,
-     #f4e04d; each callout's stamp; and the white of a printout and a picture's print, #fff, the printout's bands, #dcecd8, edge, #a9b8a6,
-     and sprocket holes, #9a9a9a. */
+     --md2pdf-text body text, headings, the # heading's rule, bullets, a tick box's border and a
+     ticked box's fill, the line through struck text, the file-note border, table lines and key
+     outlines; --md2pdf-muted secondary text: the subtitle, h6, a clipped picture's caption,
+     footnotes, the quote callout's stamp and embed placeholders; --md2pdf-accent the stamp red: the
+     title's tab label, the marking stamp, list numbers, footnote references, the caution callout's
+     stamp and the border of warning and caution notes; --md2pdf-rule hairlines: inline code's box, a
+     picture's edge and the footnote rule; --md2pdf-surface the manila of the title's folder label,
+     file notes and the evidence log's heading row.
+     The style's own colors are the carbon-copy blue of links and quotes, #2c3e75; the rule's typed
+     dashes, #1f1f1f; the highlighter, #f4e04d; each callout's stamp; the white of a printout and a
+     picture's print, #fff; the printout's bands, #dcecd8, edge, #a9b8a6, and sprocket holes,
+     #9a9a9a; and the paperclip's steel, #5d646c and #d5dade. */
   --md2pdf-background: #fff;
   --md2pdf-text: #1f1f1f;
   --md2pdf-muted: #5c5c5c;
@@ -336,14 +338,19 @@
 .markdown-body ul > li:not(.task-list-item)::before {
   content: "";
   position: absolute;
-  top: calc(0.5em + 0.5em * var(--case-lead) * var(--md2pdf-leading) - 0.42em);
+  top: calc(0.5em + 0.5em * var(--case-lead) * var(--md2pdf-leading) - 0.12em);
   left: -1.4em;
-  width: 0.6em;
-  height: 0.6em;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 5.6h8' fill='none' stroke='%231f1f1f' stroke-width='1.6'/%3E%3C/svg%3E") center / contain no-repeat;
+  width: 0.55em;
+  /* Drawn as borders, which print as lines of one weight; a small image is rasterized unevenly. */
+  border-top: 1.1pt solid var(--md2pdf-text);
 }
 .markdown-body li ul > li:not(.task-list-item)::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='6' r='2.6' fill='none' stroke='%231f1f1f' stroke-width='1.3'/%3E%3C/svg%3E");
+  top: calc(0.5em + 0.5em * var(--case-lead) * var(--md2pdf-leading) - 0.32em);
+  width: 0.4em;
+  height: 0.4em;
+  box-sizing: border-box;
+  border: 0.9pt solid var(--md2pdf-text);
+  border-radius: 50%;
 }
 .markdown-body ol {
   list-style-type: decimal;
@@ -606,7 +613,13 @@
 
 .markdown-body table {
   width: 100%;
-  border-collapse: collapse;
+  /* Separate borders, each cell drawing its right and bottom line and the table its top and left: a
+     collapsed outer border lies half outside the table, and Chrome's print dialog clips it at the
+     edge of the text. */
+  border-collapse: separate;
+  border-spacing: 0;
+  border-top: 0.75pt solid var(--md2pdf-text);
+  border-left: 0.75pt solid var(--md2pdf-text);
   margin: calc(0.9em * var(--md2pdf-space)) 0 calc(1.1em * var(--md2pdf-space));
   font-size: calc(0.95 * var(--md2pdf-font-size));
   line-height: calc(1 + 0.35 * var(--md2pdf-leading));
@@ -615,7 +628,8 @@
 .markdown-body th,
 .markdown-body td {
   padding: 0.35em 0.6em;
-  border: 0.75pt solid var(--md2pdf-text);
+  border-right: 0.75pt solid var(--md2pdf-text);
+  border-bottom: 0.75pt solid var(--md2pdf-text);
   text-align: left;
   vertical-align: top;
 }
@@ -650,11 +664,13 @@
   max-width: 100%;
   break-inside: avoid;
 }
-/* A picture standing at the start of a paragraph: an evidence print in a white border, clipped to
-   the right of the page with the text running beside it. The paragraph is the print's box, so the
-   clip, drawn over the print's top edge, goes to whichever page the print does. Words after the
-   picture in its paragraph sit under it as a caption. */
-.markdown-body p:has(> img:first-child) {
+/* A picture that opens one of the document's own paragraphs: an evidence print in a white border,
+   clipped to the right of the page with the text running beside it. The paragraph is the print's
+   box, so the clip, drawn over the print's top edge, goes to whichever page the print does. Words
+   after the picture in its paragraph sit under it as a caption. CSS can't see text before the
+   picture, so a picture in the middle of a sentence floats its paragraph too. A picture in a quote,
+   a callout or a list stays where it is, inside its box. */
+.markdown-body > p:has(> img:first-child) {
   float: right;
   clear: right;
   position: relative;
@@ -666,7 +682,7 @@
   color: var(--md2pdf-muted);
   break-inside: avoid;
 }
-.markdown-body p:has(> img:first-child) > img {
+.markdown-body > p:has(> img:first-child) > img {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -678,7 +694,7 @@
   border: 0.75pt solid var(--md2pdf-rule);
   background: #fff;
 }
-.markdown-body p:has(> img:first-child)::before {
+.markdown-body > p:has(> img:first-child)::before {
   content: "";
   position: absolute;
   top: 0;
@@ -687,6 +703,12 @@
   width: 1.5em;
   height: 4.4em;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 60'%3E%3Cpath d='M13.5 42V10a5 5 0 0 0-10 0v40a7 7 0 0 0 14 0V5' fill='none' stroke='%235d646c' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M13.5 42V10a5 5 0 0 0-10 0v40a7 7 0 0 0 14 0V5' fill='none' stroke='%23d5dade' stroke-width='0.9' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* A clipped picture near the end stays inside the document's box. */
+.markdown-body:has(> p > img:first-child)::after {
+  content: "";
+  display: block;
+  clear: both;
 }
 
 .markdown-body .mermaid-diagram {
