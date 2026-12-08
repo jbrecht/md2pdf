@@ -634,6 +634,45 @@ test('wanted style never fakes a bold in its one-weight wood type', () => {
   }
 });
 
+test('wanted style frames a picture that fails to load as an empty portrait (#205)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    copyFileSync(join(FIXTURES, 'images', 'bar.png'), join(dir, 'bar.png'));
+    const md = createRenderer({ hljs });
+    writeFileSync(join(dir, 'pictures.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('wanted')}</style></head>
+<body><article class="markdown-body">${md.render([
+      '![Portrait of Black Bart](missing.png)', '![](missing-too.png)', '![Bar](bar.png)', '![[bar.png|60]]', '![[missing-sized.png|60]]',
+    ].join('\n\n'))}</article>
+<script>
+  window.probeOut = () => [...document.querySelectorAll('img')].map((img) => {
+    const s = getComputedStyle(img);
+    const box = img.getBoundingClientRect();
+    const inner = (size, ...sides) => Math.round(size - sides.reduce((sum, side) => sum + parseFloat(s[side]), 0));
+    return {
+      width: inner(box.width, 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'),
+      height: inner(box.height, 'paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'),
+      naturalWidth: img.naturalWidth,
+    };
+  });
+</script></body></html>`);
+    const [missing, missingNoAlt, bar, sized, missingSized] = probeInChrome(join(dir, 'pictures.html'), dir, { afterLoad: true });
+    // Not the full-width strip one line tall: a frame taller than it is wide, the size a loaded portrait gets.
+    for (const [what, frame] of Object.entries({ missing, missingNoAlt })) {
+      assert.equal(frame.naturalWidth, 0, `${what} loaded`);
+      assert.ok(Math.abs(frame.width / frame.height - 3 / 4) < 0.02, `${what}: ${frame.width} x ${frame.height}`);
+      assert.ok(frame.height > 200, `${what}: ${frame.width} x ${frame.height}`);
+    }
+    // A picture that loads keeps its own shape rather than being letterboxed into a portrait.
+    assert.equal(bar.naturalWidth, 120);
+    assert.deepEqual([bar.width, bar.height], [120, 40]);
+    // A width attribute still sizes the picture, and a missing one's frame takes a portrait's shape at that width.
+    assert.deepEqual([sized.width, sized.height], [60, 20]);
+    assert.deepEqual([missingSized.naturalWidth, missingSized.width, missingSized.height], [0, 60, 80]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // Each hand of the letter style, with the face Chrome embeds for it.
 const LETTER_HANDS = { quill: 'Italianno-Regular', copperplate: 'PinyonScript', cursive: 'LaBelleAurore', round: 'DawningofaNewDay', scrawl: 'Zeyada', print: 'ReenieBeanie' };
 
