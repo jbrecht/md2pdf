@@ -144,7 +144,7 @@ ${rows}
 // page's options.
 export function respond(path, search = '') {
   if (path === '/') return { status: 200, type: TYPES['.html'], body: index() };
-  const pageMatch = /^\/([a-z]+)\/(?:([a-z-]+)\.html)?$/.exec(path);
+  const pageMatch = /^\/([a-z0-9-]+)\/(?:([a-z-]+)\.html)?$/.exec(path);
   if (pageMatch && isStyle(pageMatch[1])) {
     const [, style, name] = pageMatch;
     if (!name) return { status: 200, type: TYPES['.html'], body: index(style) };

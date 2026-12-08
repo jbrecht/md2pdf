@@ -1,0 +1,88 @@
+/* Case Files: the print-only rules (page margins, running headers and page numbers). Load after
+   ../case-files.css when printing; a page that only shows the document on screen leaves this out. */
+
+:root {
+  /* The document's first heading, for the running header; set by the renderer or the page showing it. */
+  --document-title: "";
+}
+
+/* The classification at the head of every page, in red stencil; from the second page on, the title
+   at the foot on the left, and every page's number on the right. Margin boxes don't see the
+   document's variables or its marking, so these repeat case-files.css's colors and faces, and each
+   marking's own print file, in ../marking/print/, names its word. A print dialog loads only the
+   faces the document uses: a document with no title and no callout uses no stencil, and the
+   marking falls back to the typewriter, which the body always loads. */
+@page {
+  margin: 1in 1in 0.95in;
+  @top-center {
+    content: "CONFIDENTIAL";
+    vertical-align: bottom;
+    margin-bottom: 20pt;
+    font-family: "md2pdf Saira Stencil One", "md2pdf Courier Prime", "Courier New", monospace;
+    font-size: 10pt;
+    letter-spacing: 0.25em;
+    color: #b22a20;
+  }
+  @bottom-left {
+    content: var(--document-title);
+    vertical-align: top;
+    margin-top: 19pt;
+    font-family: "md2pdf Courier Prime", "Courier New", Courier, monospace;
+    font-size: 8.5pt;
+    color: #5c5c5c;
+  }
+  @bottom-right {
+    content: "Page " counter(page);
+    white-space: nowrap;
+    padding-left: 1.5em;
+    vertical-align: top;
+    margin-top: 19pt;
+    font-family: "md2pdf Courier Prime", "Courier New", Courier, monospace;
+    font-size: 8.5pt;
+    color: #5c5c5c;
+  }
+}
+@page :first {
+  @bottom-left {
+    content: "";
+  }
+}
+
+html,
+body {
+  margin: 0;
+  background: #fff;
+}
+
+/* A PDF can't be clicked, so a collapsed section prints open, its summary kept with what follows. After it
+   comes a paragraph's space, or its last block's if that is more. A section that ends a quote, callout,
+   table cell, or the last item of a list inside one of those or another list, gives up that space, and so
+   do the sections and last block inside it, up to three sections deep, so none shows inside; at the end of
+   a nested list, the next item is then an item's space away, as after text. */
+.markdown-body details {
+  margin-bottom: calc(0.85em * var(--md2pdf-space));
+}
+.markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child,
+.markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child > :last-child,
+.markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child > details:last-child > :last-child,
+.markdown-body :is(blockquote, .markdown-alert, td, th, :is(blockquote, .markdown-alert, td, th, li) :is(ul, ol) > li:last-child) > details:last-child > details:last-child > details:last-child > :last-child {
+  margin-bottom: 0;
+}
+.markdown-body details::details-content {
+  content-visibility: visible;
+}
+.markdown-body details:not([open]) > summary {
+  list-style-type: disclosure-open;
+}
+.markdown-body details > summary {
+  break-after: avoid;
+}
+
+/* Nothing follows the document's last block, so Safari keeps no space below it: it starts a blank
+   page for that space when it runs past the end of a page. Only Safari, since Chrome's margin-trim
+   also drops the space above a block that a page break moves. */
+@supports (font: -apple-system-body) {
+  .markdown-body {
+    margin-trim: block-end;
+  }
+}

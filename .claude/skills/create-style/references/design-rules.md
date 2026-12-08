@@ -14,6 +14,7 @@ The README's "Adding a style" section has the mechanics (file layout, `@font-fac
 ## It must embed cleanly
 
 - Scope every rule to `.markdown-body`. No `:root`, `html`, `body` or `@page` in the on-screen file.
+- No `@counter-style` either: its name is global to the page, so the isolation test refuses it. A list numbered `(1)` can't be had in Safari, which ignores `content` on `::marker`; use a built-in `list-style-type` (Case Files, #206).
 - **Never rely on `.markdown-body`'s own padding or margins.** Host pages override them; the demo sets `padding: 32px 40px`. Sandwake's first draft made a gutter from the document's padding and pulled wide blocks back across it with negative margins. Once the host's padding replaced the gutter, those blocks overshot by about 96px and covered the editor pane.
 - No hanging gutters, no negative-margin "reach back", no absolutely positioned art outside the document box. Numbers and labels go inline.
 - It must hold in a narrow pane (check at 360px). Anything made `inline-block` can't shrink below its longest word: give it `max-width: 100%` and `overflow-wrap: anywhere`.

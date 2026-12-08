@@ -72,6 +72,8 @@ test('print-test serves an index of every style and one per style', () => {
   assert.ok(one.body.includes('href="/elvish/untitled.html"'));
   assert.ok(!one.body.includes('href="/classic/'));
   assert.equal(respond('/elvish/untitled.html').status, 200);
+  // Every style's own index and pages, a hyphenated name included.
+  for (const style of STYLES) for (const path of [`/${style}/`, `/${style}/sample.html`]) assert.equal(respond(path).status, 200, path);
 });
 
 test('print-test refuses unknown styles and documents, and paths outside what it serves', () => {

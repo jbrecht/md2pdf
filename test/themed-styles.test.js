@@ -822,3 +822,104 @@ test('cipher style never fakes a bold or an italic in its one-weight letterings'
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('case-files style prints with its bundled fonts', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    writeFileSync(join(dir, 'one.md'), '# The Harbour Street File\n\n## Summary\n\nPlain, **bold**, *underlined* and `code` text.\n');
+    const r = run('-s', 'case-files', join(dir, 'one.md'));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const fonts = pdfFonts(join(dir, 'one.pdf'));
+    for (const face of ['SairaStencilOne-Regular', 'CourierPrime-Regular', 'CourierPrime-Bold']) assert.ok(fonts.includes(face), `${face} not in ${fonts}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('case-files style never fakes a bold in its one-weight stencil', () => {
+  // Saira Stencil One has no bold; Safari fakes one by drawing the letters several times, repeating the PDF's text.
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const md = createRenderer({ hljs });
+    writeFileSync(join(dir, 'bold.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('case-files')}</style></head>
+<body><article class="markdown-body">${md.render(['# A **bold** title', '> [!note] Is it **done**?[^1]\n> Not yet.', 'Plain **bold** text.', '[^1]: Yes.'].join('\n\n'))}</article>
+<script>
+  const style = (sel, pseudo) => getComputedStyle(document.querySelector(sel), pseudo);
+  window.probeOut = {
+    tab: style('h1', '::before').fontWeight, stamp: style('h1', '::after').fontWeight,
+    label: style('.markdown-alert-title').fontWeight, labelBold: style('.markdown-alert-title strong').fontWeight,
+    labelMark: style('.markdown-alert-title .footnote-ref a').fontWeight,
+    p: style('.markdown-body > p > strong').fontWeight,
+  };
+</script></body></html>`);
+    const bold = probeInChrome(join(dir, 'bold.html'), dir);
+    for (const what of ['tab', 'stamp', 'label', 'labelBold', 'labelMark']) assert.equal(bold[what], '400', what);
+    // Typed text, in Courier Prime, which has a real bold, keeps it.
+    assert.equal(bold.p, '700');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("case-files style numbers only the document's own ## and ### sections", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const html = createRenderer({ hljs }).render('# Title\n\n## One\n\n### One A\n\n> ## Quoted\n\n> [!note]\n> ### In a callout\n\n## Two\n\n### Two A\n');
+    writeFileSync(join(dir, 'sections.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('case-files')}</style></head>
+<body><article class="markdown-body">${html}</article>
+<script>
+  window.probeOut = [...document.querySelectorAll('h2, h3')].map((h) => ({
+    text: h.textContent.trim(),
+    counts: getComputedStyle(h).counterIncrement,
+    label: getComputedStyle(h, '::before').content,
+  }));
+</script></body></html>`);
+    const [one, oneA, quoted, callout, two, twoA] = probeInChrome(join(dir, 'sections.html'), dir);
+    for (const section of [one, two]) {
+      assert.match(section.counts, /case-section/, `${section.text} isn't counted`);
+      assert.match(section.label, /counter\(case-section\)/, `${section.text} has no number`);
+    }
+    for (const sub of [oneA, twoA]) {
+      assert.match(sub.counts, /case-subsection/, `${sub.text} isn't counted`);
+      assert.match(sub.label, /counter\(case-section\).*counter\(case-subsection\)/, `${sub.text} has no number`);
+    }
+    for (const nested of [quoted, callout]) {
+      assert.equal(nested.counts, 'none', `${nested.text} counts as a section`);
+      assert.equal(nested.label, 'none', `${nested.text} has a section number`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('case-files style stamps the title with the chosen marking, and its print file heads each page with it', () => {
+  const words = { confidential: 'Confidential', secret: 'Secret', 'top-secret': 'Top Secret', none: null };
+  assert.deepEqual(Object.keys(options['case-files'].marking.choices), Object.keys(words));
+  const dir = mkdtempSync(join(tmpdir(), 'md2pdf-test-'));
+  try {
+    const html = createRenderer({ hljs }).render('# Title\n\nText.\n');
+    const articles = Object.keys(words).map((choice) => `<article class="markdown-body" data-md2pdf-option-marking="${choice}">${html}</article>`).join('');
+    writeFileSync(join(dir, 'marking.html'), `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${screenCss('case-files')}</style></head>
+<body>${articles.replace('data-md2pdf-option-marking="confidential"', '')}
+<script>
+  window.probeOut = [...document.querySelectorAll('h1')].map((h) => {
+    const s = getComputedStyle(h, '::after');
+    return { content: s.content, display: s.display };
+  });
+</script></body></html>`);
+    const stamps = probeInChrome(join(dir, 'marking.html'), dir);
+    Object.values(words).forEach((word, i) => {
+      if (word) assert.deepEqual(stamps[i], { content: `"${word}"`, display: 'block' }, word);
+      else assert.equal(stamps[i].display, 'none', 'no marking still stamps the title');
+    });
+    // Margin boxes can't see the document's attribute, so each choice but the default names its word in a print file of its own.
+    const head = (file) => readFileSync(join(import.meta.dirname, '..', 'styles', file), 'utf8').match(/@top-center\s*{\s*content:\s*([^;]+);/)[1];
+    assert.equal(head('print/case-files.css'), '"CONFIDENTIAL"');
+    for (const [choice, word] of Object.entries(words).slice(1)) {
+      assert.equal(head(options['case-files'].marking.choices[choice].printCss), word ? `"${word.toUpperCase()}"` : 'none', choice);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
