@@ -516,9 +516,14 @@
 
 /* Images: the portrait, centred in a heavy black frame with a white mat and a thin inner rule, kept
    small enough to leave the poster room on its page. The rule is an outline drawn inside the border,
-   for the reason callouts give. */
+   for the reason callouts give.
+   A picture that fails or is still loading has no size of its own, so in Chrome and Firefox a block's
+   frame would stretch across the page as a ruled strip. Shrinking as a table does, to a portrait's
+   shape, draws an empty portrait frame instead; a picture that loads keeps its own shape, since "auto"
+   prefers it. Not width: fit-content, which letterboxes a tall picture in Safari. */
 .markdown-body img {
-  display: block;
+  display: table;
+  aspect-ratio: auto 3 / 4;
   box-sizing: content-box;
   max-width: calc(100% - 2 * (8 * var(--wanted-pt) + 3.5 * var(--wanted-pt)));
   max-height: calc(170 * var(--wanted-pt));
