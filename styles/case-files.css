@@ -681,15 +681,21 @@
   color: var(--md2pdf-muted);
   break-inside: avoid;
 }
+/* A print that fails or is still loading has no shape of its own, and its alt text would sit under the
+   clip. "auto 4 / 3" gives it a print's shape and leaves a loaded picture its own; font-size: 0 hides
+   the alt text, which Safari would place under the clip whatever its indent, so all three browsers draw
+   an empty print. With the picture's em at zero, its spacing is written in the paragraph's. */
 .markdown-body > p:has(> img:first-child) > img {
   display: block;
   box-sizing: border-box;
   width: 100%;
   height: auto;
+  aspect-ratio: auto 4 / 3;
   max-height: calc(24 * var(--md2pdf-font-size));
   object-fit: contain;
-  margin-bottom: calc(0.4em * var(--md2pdf-space));
-  padding: 0.5em;
+  margin-bottom: calc(0.4 * 0.88 * var(--md2pdf-font-size) * var(--md2pdf-space));
+  padding: calc(0.5 * 0.88 * var(--md2pdf-font-size));
+  font-size: 0;
   border: 0.75pt solid var(--md2pdf-rule);
   background: #fff;
 }
